@@ -58,6 +58,10 @@ Phase 2. Arwin confirms or changes them.
 - [ ] **May the trial's upload code be tried locally first?** The FTP, FTPS, S3 and SFTP parts of `backup-trial.php`, and SMTP
   with STARTTLS or TLS, were not tried yet. A local S3 stand-in and an FTP server would each be one more Docker image to
   download (not in the plan). Without them, they are first tried on the client's account. *Arwin · 4 Jan 2027.*
+- [ ] **The font files.** Phase 1 self-hosts Plus Jakarta Sans (500 to 800) and Inter (400 to 600) as `woff2`, as the
+  mockups load them from Google Fonts. They are not in the pack. Both are free (SIL Open Font License). May they be
+  downloaded once from Google Fonts into `resources/fonts/`, with their licence? (The `@fontsource` npm packages would do the
+  same but are not in the plan's table.) *Arwin · 21 Dec 2026, before Phase 1.*
 - [ ] **Firefox, WebKit and the iPhone project for Playwright.** Only Chromium is on this computer; the others need a download
   (`npx playwright install firefox webkit`, a few hundred MB). *Arwin · 11 Jan 2027, before Phase 3.*
 - [ ] **Is the editor easy enough?** Phase 2 is done when Arwin, and ideally someone from the client, try it on the host and
