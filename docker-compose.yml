@@ -1,0 +1,95 @@
+# Local work, laid out like the cPanel host (BUILD-PLAN.md, "Folders on the cPanel host"). See docker/php/entrypoint.sh.
+# Start: docker compose up -d --wait     Site: http://localhost:8400     Mail: http://localhost:8027
+# Ports differ from DBaaS-Site (3300, 5433, 1026, 8026), so both projects can run at once.
+name: dbaas-php
+
+services:
+  app:
+    build:
+      context: docker/php
+      args:
+        PHP_VERSION: '8.3'
+    image: dbaas-php/app:8.3
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8400:80'
+    volumes:
+      - .:/home/dbaas/dbaas/releases/dev
+      - ./public:/home/dbaas/public_html
+      - ./docker/current.php:/home/dbaas/dbaas/current.php:ro
+      - ./deploy/artisan:/home/dbaas/dbaas/artisan:ro
+      - ./.local/data:/home/dbaas/dbaas/data
+      # Windows folders ignore capitals and would serve /Software-services for /software-services, so these two
+      # live on Docker volumes, which do not.
+      - media:/home/dbaas/public_html/media
+      - page-cache:/home/dbaas/public_html/page-cache
+      - composer-cache:/tmp/composer-cache
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /home/dbaas/dbaas/releases/dev/vendor/autoload.php && test -f /home/dbaas/dbaas/data/.env']
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  # The site's default database. Many cPanel hosts offer MariaDB; 10.11 is the oldest branch the plan accepts.
+  mariadb:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_USER: dbaas
+      MARIADB_PASSWORD: dbaas
+    ports:
+      - '127.0.0.1:3407:3306'
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Every test also runs on MySQL 8.4 LTS (composer check).
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: dbaas
+      MYSQL_PASSWORD: dbaas
+    ports:
+      - '127.0.0.1:3408:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -proot --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Catches every email the site sends locally. Inbox: http://localhost:8027
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - '127.0.0.1:1027:1025'
+      - '127.0.0.1:8027:8025'
+
+volumes:
+  media:
+  page-cache:
+  composer-cache:
+  mariadb-data:
+  mysql-data:
