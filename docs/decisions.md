@@ -246,6 +246,12 @@ in those projects' `docs/decisions.md`.
   GD and memory, the `media/.htaccess` rules on Apache or LiteSpeed, `upload_max_filesize` and `post_max_size` of 64 MB,
   and a 50 MB upload through the real screen. That waits for access (`docs/open-questions.md`).
 
+### Review
+
+- **Phase 1 approved** at review on 20 Dec 2026, as built and recorded above. The questions it raised stay open in
+  `docs/open-questions.md` until they are answered: the upload limits, two admins at handover without recovery codes,
+  scanning the QR code with a real phone, and Phase 1 on the host.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

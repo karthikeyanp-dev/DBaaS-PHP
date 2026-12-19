@@ -20,8 +20,8 @@ that matter now).
 
 ## Where things stand
 
-- **Phases 0 and 1 are done** and committed on `main` (19 and 20 Dec 2026). Phase 1 waits for my review. There is no
-  remote: do not push.
+- **Phases 0 and 1 are done** and committed on `main` (19 and 20 Dec 2026). Phase 1 was approved at review on 20 Dec 2026.
+  There is no remote: do not push.
 - `npm run check` passes: Pint, Larastan level 8, 278 Pest tests on MariaDB 10.11 and again on MySQL 8.4, the TypeScript
   check and the Vite build. `npm run test:e2e` passes: 8 Playwright tests in Chromium, one of them a 50 MB video uploaded
   through the real admin screen.
