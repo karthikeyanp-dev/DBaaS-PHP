@@ -1,0 +1,16 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+        - public/index.php
+        - deploy/artisan
+        - deploy/current.php
+        - deploy/trial
+    tmpDir: /tmp/phpstan
