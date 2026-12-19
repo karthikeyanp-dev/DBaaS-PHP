@@ -4,6 +4,10 @@
 
 # build output
 /public/build/
+# Filament's CSS, JavaScript and fonts, published from vendor/ by composer (filament:upgrade)
+/public/css/filament/
+/public/js/filament/
+/public/fonts/filament/
 /public/hot
 /release/
 
