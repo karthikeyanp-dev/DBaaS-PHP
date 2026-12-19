@@ -37,14 +37,18 @@ Phase 2. Arwin confirms or changes them.
   for Publish. Is that acceptable? *Arwin, with the client · 3 Feb 2027, before Phase 6.*
 - [ ] **First install by a one-time cron job,** with no install page on the web (replaces the token-protected `/install` page
   of the first draft). *Arwin · 9 Feb 2027, before Phase 7.*
-- [ ] **Two admins at handover;** a sole admin's lost phone is reset by a one-time cron job. Still no recovery codes?
-  *Client · 23 Dec 2026, while Phase 1 builds sign-in.*
+- [ ] **Two admins at handover;** a sole admin's lost phone is reset by a one-time cron job. Still no recovery codes? Phase 1
+  was built without them, and an admin cannot turn their own app off. *Client · 23 Dec 2026, end of Phase 1.*
 - [ ] **Who looks after it after handover:** monthly updates, and the move to PHP 8.4 before 31 Dec 2027, when PHP 8.3's
   security fixes end. Sign-in, storage and security are partly our own code. *Arwin, with the client · 8 Jan 2027, for the
   re-estimate after Phase 2.*
 - [ ] **Privacy:** how long to keep enquiries and CVs before they are deleted (BRD BAQ-10), and that deleted ones stay in
   backups for up to 30 days. Both go into the privacy policy. Until it is decided, admins delete them by hand and nothing goes
   by itself. *Client · 3 Feb 2027, before Phase 6.*
+- [ ] **Phase 1 on the host:** run the tests there, measure the largest picture GD can resize in the host's memory, check the
+  rules of `media/.htaccess` on its Apache or LiteSpeed (cache, `nosniff`, no listings, no scripts) and upload a 50 MB
+  video through the real screen. Also whether its GD reads AVIF (without it AVIF uploads are refused with a message).
+  *Developer, with the trial's access · 4 Jan 2027.*
 - [ ] **Which PHP version the website will run on the host** (8.3 or 8.4). `composer.json` pins 8.3.0 until we know, and the
   Docker image follows it. *Developer, from the trial · 4 Jan 2027.*
 - [ ] **The host's exact database version,** if it is neither MySQL 8.4 nor MariaDB 10.11: the tests then also run on it
@@ -58,10 +62,6 @@ Phase 2. Arwin confirms or changes them.
 - [ ] **May the trial's upload code be tried locally first?** The FTP, FTPS, S3 and SFTP parts of `backup-trial.php`, and SMTP
   with STARTTLS or TLS, were not tried yet. A local S3 stand-in and an FTP server would each be one more Docker image to
   download (not in the plan). Without them, they are first tried on the client's account. *Arwin · 4 Jan 2027.*
-- [ ] **The font files.** Phase 1 self-hosts Plus Jakarta Sans (500 to 800) and Inter (400 to 600) as `woff2`, as the
-  mockups load them from Google Fonts. They are not in the pack. Both are free (SIL Open Font License). May they be
-  downloaded once from Google Fonts into `resources/fonts/`, with their licence? (The `@fontsource` npm packages would do the
-  same but are not in the plan's table.) *Arwin · 21 Dec 2026, before Phase 1.*
 - [ ] **Firefox, WebKit and the iPhone project for Playwright.** Only Chromium is on this computer; the others need a download
   (`npx playwright install firefox webkit`, a few hundred MB). *Arwin · 11 Jan 2027, before Phase 3.*
 - [ ] **Is the editor easy enough?** Phase 2 is done when Arwin, and ideally someone from the client, try it on the host and
@@ -75,8 +75,10 @@ Phase 2. Arwin confirms or changes them.
   the right one. Is that enough? *Arwin · 3 Feb 2027, before Phase 6.*
 - [ ] **Enquiries:** search words in the address of the list (`?q=Smith`) can end up in the browser's history. Keep it, or
   send the search without putting it in the address? *Arwin · 3 Feb 2027, before Phase 6.*
-- [ ] **Upload limits we chose:** 25 MB for a picture or PDF, 50 MB for a video. Are they enough? The largest picture is also
-  limited (aiming at 40 megapixels), measured on the host with GD in 256 MB. *Arwin · 21 Dec 2026, before Phase 1.*
+- [ ] **Upload limits we chose:** 25 MB for a picture or PDF, 50 MB for a video, and 40 megapixels for the largest picture.
+  Are they enough? On this computer 40 megapixels fits in PHP's 256 MB for the usual photo shapes (peak 233 to 249 MB), and
+  a 50 MB video goes through the real screen; a very tall picture is refused with a message. The host's numbers come from
+  the trial. *Arwin · 23 Dec 2026, end of Phase 1.*
 - [ ] **Client Git repository to push to.** There is no remote yet. *Arwin · 9 Feb 2027, before Phase 7.*
 - [ ] **Cloudflare's Turnstile Privacy Addendum** (https://www.cloudflare.com/turnstile-privacy-policy/) must be mentioned in
   the privacy policy of a site that uses invisible Turnstile. Please approve a sentence. *Arwin, with the client · 15 Feb 2027,

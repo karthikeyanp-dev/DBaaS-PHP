@@ -129,6 +129,123 @@ in those projects' `docs/decisions.md`.
   SMTP with STARTTLS or TLS, the FTP, FTPS, S3 and SFTP destinations, and LiteSpeed. The trial on the client's account
   waits for their permission (`docs/open-questions.md`). The steps are in `deploy/trial/README.md`.
 
+## 20 Dec 2026: Phase 1, foundations
+
+### Versions, pinned on 20 Dec 2026
+
+- **Filament 5.12.7** with Livewire 4.4.13. It brings `pragmarx/google2fa` 9.1.0, `pragmarx/google2fa-qrcode` 4.0.0 and
+  `chillerlan/php-qrcode` 5.0.5 for the authenticator codes and their QR code.
+- **`intervention/image` 4.4.4** (with `intervention/gif` 5.0.4) instead of the plan's version 3: Arwin chose the current
+  major version. **`enshrined/svg-sanitize` 1.1.1.**
+- Filament's own CSS, scripts and fonts are copied into `public/` by `php artisan filament:upgrade` after every
+  `composer install` (`composer.json`, `post-autoload-dump`) and kept out of Git (`.gitignore`). On the host they live in
+  the document root, so the release steps (Phase 7) must put them there.
+
+### Design tokens, fonts and icons
+
+- **Tokens** are in Tailwind's `@theme` with `--*: initial`, so none of Tailwind's own colours, sizes or breakpoints exist.
+  Spacing counts in pixels (`--spacing: 1px`: `p-24` is 24 px). Breakpoints are named by the design's widths and start one
+  pixel above them (`640:` from 641 px, `1000:` from 1001 px, `1120:` from 1121 px), so styles are written mobile first. A
+  test compares the stylesheet with `design/README.md` and the mockups.
+- **Fonts** (answers the open question; Arwin chose Google Fonts): Plus Jakarta Sans v12 (500 to 800) and Inter v21 (400 to
+  600), downloaded once from Google Fonts as variable `woff2`, with their OFL licences in `resources/fonts/`. The Latin files
+  are preloaded; the extended Latin files load only when a page uses one of their letters. The Arial fallback faces were
+  measured against the letters of the prepared content (`resources/fonts/README.md`), so nothing moves when the fonts arrive.
+- **Icons** are read from `design/icons/` at run time, so that folder goes up with every release. Editors are offered 31 of
+  the 36; `menu`, `close`, `plus`, `minus` and `chevron-down` belong to the interface.
+
+### Content definitions
+
+- Fifteen field kinds in `app/Cms/Fields/`. Unless a definition says otherwise: one line of text holds 200 characters, a
+  paragraph 1,000, a list 100 items, a number 0 to 1,000,000; a picture's description 300 characters. The cards grid is the
+  first `Section::define`, and every prepared cards grid passes it.
+
+### Sign-in and people
+
+- **Filament's app authentication is switched on as required for everybody,** because Filament decides that once, when
+  the routes are made, not per person. Our middleware (`RequireFinishedCode`, Filament's "required" middleware) then decides
+  per person: an editor signs in with a password only; an admin must set up an app first and enter a code at every sign-in.
+- **The finished code step is kept in the session** as a keyed hash of the person and their app's secret, so a new or
+  removed secret ends every session of that person at their next request.
+- **No recovery codes** (as planned), and an admin cannot turn their own app off: only "Set up" is offered. A sole admin's
+  lost phone is reset by `php artisan person:reset-app`, run by a one-time cron job; it is not built yet (Phase 6, with
+  People).
+- A code is accepted for one minute either side of its time (two 30-second steps), for phones whose clock is a little off.
+- No "Remember me": sessions follow the limits below.
+- **Sign-in limits** in 15 minutes: 5 tries for one address from one place (IP address), 20 for one address, 30 from one
+  place. A wrong code counts as a try. The cache keys hold keyed hashes, never the address or the IP address.
+- **Password reset:** 3 emails an hour for one address; an unknown or switched-off address gets the same answer and no
+  email; the link lasts 60 minutes and works once; a new password signs the person out everywhere (their session rows are
+  deleted).
+- **Sessions** end after 12 hours without use and after 7 days at most (`EndStaleSessions`). The person is read again at
+  every request, so switching someone off or changing their role counts at once. `EndStaleSessions` is put ahead of
+  Laravel's sign-in check in the middleware order; otherwise a switched-off person got "forbidden" instead of being signed
+  out.
+- The session cookie is `Secure` whenever `APP_URL` starts with `https://`, unless `SESSION_SECURE_COOKIE` says otherwise.
+- **Admin addresses outside Filament** go into `routes/web.php`, in the `admin` middleware group: `EndStaleSessions`,
+  Filament's `Authenticate` and `AuthenticateSession`, then `RequireFinishedCode`. A JSON request is answered 401 or 403
+  instead of being sent to the sign-in page. A test walks every admin address signed out, switched off, as an admin without
+  a code or without an app, as an editor and as an admin, and fails on a new address until its rules are listed.
+- Filament's wording is overridden in British English and plain words in `lang/vendor/filament-panels/` ("Sign in", "Enter
+  your code", "Set up your authenticator app"). Headings are in sentence case ("Pictures & files").
+- Filament's colour is its own purple for now. Bringing the admin screens closer to the design tokens can wait for Phase 6.
+- The local people (an admin and an editor) come from `database/seeders/DatabaseSeeder.php`, which refuses to run outside
+  the `local` environment.
+
+### Pictures and files (Phase 1 part)
+
+- **Kinds** are named as `FileField` names them: `image`, `svg`, `pdf`, `video`. A file's id is an uppercase ULID like
+  every content id. Versions are only added, so the current one is the highest (`media_versions`).
+- **Limits:** 25 MB for a picture, drawing or PDF, 50 MB for a video, with **1 MB = 1,048,576 bytes**, as Laravel, Windows
+  and our messages count. The upload field (FilePond) counts in thousands unless told otherwise, so it is told to show sizes
+  in 1,024s, and its own limit is set to 50 MB and 200 bytes in its units; Livewire's rule and `MediaLibrary` hold the exact
+  limits.
+- **Largest picture: 40 megapixels** (`MEDIA_MAX_MEGAPIXELS`), measured in Docker with PHP 8.3, its bundled GD and
+  `memory_limit` 256M. The framework takes 35 MB; a decoded 40-megapixel JPEG 164 MB. Whole uploads peaked at 233 MB (3:2),
+  249 MB (4:3), 235 MB (16:9) and 238 MB (square); a 50-megapixel 3:2 picture ran out of memory. A web request starts higher
+  than the command line, so a 4:3 picture near 40 megapixels may be refused there. **To be measured again on the host.**
+- **Besides the megapixels, the memory is estimated before a picture is read:** 4 bytes a pixel for the picture, for its
+  largest WebP width and for the encoder's copy of that width, plus 5% and 4 MB, against what PHP has left. A tall picture
+  keeps a large copy at 2560 px (a 2560 × 15625 picture needed 371 MB), so it is refused with a message instead of stopping
+  PHP.
+- A picture is decoded once, turned upright from its EXIF orientation by our own small reader (neither Docker nor every
+  cPanel host has PHP's `exif` extension), and each smaller width is made from the one before. WebP quality 80 for photos,
+  90 for drawings (PNG, GIF, lossless or see-through WebP). The public files carry no EXIF data.
+- **AVIF** is taken only where GD can read it. Docker's GD cannot, so there it is refused with "save it as JPEG or PNG".
+- **Originals** of pictures and drawings go to the private store (`data/storage/app/private/media/`). PDFs and videos are
+  published exactly as uploaded, so no second copy is kept. They are judged by their first bytes only: nothing on a cPanel
+  host can open or re-encode a video.
+- **SVG:** `enshrined/svg-sanitize` with our own lists of elements and attributes; links only to `#` inside the drawing, or
+  a PNG, JPEG, WebP or GIF written into it; a style element that loads anything from elsewhere is refused rather than
+  quietly emptied, which would change the colours without anyone noticing; a document that declares entities is refused;
+  the size comes from width and height in pixels or the `viewBox`, at most 20,000 either way.
+- **The same file is stored once** (SHA-256 of the upload): uploading it again gives back the first, with its own alt text,
+  and the screen says so.
+- **The public folder `media/`** is outside every release, so the website writes its `.htaccess` itself and writes it again
+  if it was changed: no folder listings, no scripts, nothing whose name starts with a dot, a year's `immutable` cache,
+  `nosniff`, and for drawings their own strict content policy with `sandbox`. Checked on Docker's Apache: 200 with those
+  headers, 206 for byte ranges of a video, 403 for folders and for `.htaccess`.
+- An upload is put together in a hidden folder inside `media/` and moved into place at the end, so a refused or failed
+  upload leaves nothing behind.
+- **Livewire's temporary upload** takes 50 MB (`config/livewire.php`), and its address stays valid for 15 minutes. That
+  address is in the `admin` group too, so only people signed in, with a finished code where needed, can upload. The public
+  forms do not use Livewire and keep their own limits.
+- **The "Pictures & files" screen** in Phase 1 lists files and uploads one with its alt text and caption, for editors and
+  admins. Replacing, versions, "where is this used" and deleting come in Phase 6. The field does not filter file types in the
+  browser, so HEIC and QuickTime reach the server and get their message.
+- **`<x-cms.picture>`** draws from the plain array `PictureData` makes: a `srcset` of the widths that exist (none for a
+  single width or a drawing), width and height of the largest file, lazy loading unless it is the page's main picture
+  (`priority`), and the focus point as `object-position`. That inline style is the only one, because it is a value of the
+  content, not of the design.
+- The browser test that uploads a 50 MB video uses the local `dbaas` database for now, so that video stays in the local
+  library. Browser tests move to `dbaas_e2e` when the first pages need fixed content (Phase 3).
+
+### Not done on the host yet
+
+- Phase 1 has run only on this computer. On the host it still needs: the tests, the megapixel measurement with the host's
+  GD and memory, the `media/.htaccess` rules on Apache or LiteSpeed, `upload_max_filesize` and `post_max_size` of 64 MB,
+  and a 50 MB upload through the real screen. That waits for access (`docs/open-questions.md`).
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins
