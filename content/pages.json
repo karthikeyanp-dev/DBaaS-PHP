@@ -1,0 +1,424 @@
+{
+ "source": "https://test.dbaasltd.com (crawled 14 Dec 2026)",
+ "pdfs": [
+  "https://test.dbaasltd.com/pdf/Carbon Reduction Plan 2025-2026.pdf",
+  "https://test.dbaasltd.com/pdf/Human_Trafficking_DBaaS_LTD.pdf",
+  "https://test.dbaasltd.com/pdf/Modern_Slavery_Statement_2026-2027.pdf"
+ ],
+ "pages": [
+  {
+   "url": "/",
+   "title": "DBaaS Ltd \u2014 Tech Powerhouse. Design Visionaries.",
+   "metaDescription": null,
+   "template": "Home page",
+   "mockup": "design/mockups/01-Home.html",
+   "contentFile": "content/pages/home.md",
+   "note": null
+  },
+  {
+   "url": "/Software-services",
+   "title": "Software Licensing Services in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/software-services.md",
+   "note": null
+  },
+  {
+   "url": "/about",
+   "title": "Technology Engineered for Acceleration | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Company pages",
+   "mockup": "design/mockups/02-About.html",
+   "contentFile": "content/pages/about.md",
+   "note": null
+  },
+  {
+   "url": "/about-us",
+   "title": "",
+   "metaDescription": null,
+   "template": null,
+   "mockup": null,
+   "contentFile": null,
+   "note": null
+  },
+  {
+   "url": "/acceptable-user-policy",
+   "title": "Acceptable User Policy UK | DBaaS",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/acceptable-user-policy.md",
+   "note": null
+  },
+  {
+   "url": "/accreditations",
+   "title": "Accreditations | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Accreditations",
+   "mockup": "design/mockups/07-Accreditations.html",
+   "contentFile": "content/pages/accreditations.md",
+   "note": null
+  },
+  {
+   "url": "/artificial-intelligence",
+   "title": "Artificial Intelligence Services | DBaaS Ltd\nBest Artificial-Intelligence (AI) Company in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/artificial-intelligence.md",
+   "note": null
+  },
+  {
+   "url": "/aws-cloud",
+   "title": "AWS Cloud Computing | Amazon Web Services| DBaaS LTD",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/aws-cloud.md",
+   "note": null
+  },
+  {
+   "url": "/branding",
+   "title": "Creative Branding Agency in United Kingdom (UK) - DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/branding.md",
+   "note": null
+  },
+  {
+   "url": "/branding-and-infographic",
+   "title": "Custom Software Development Services in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/branding-and-infographic.md",
+   "note": null
+  },
+  {
+   "url": "/carbon-reduction-plan",
+   "title": "Carbon Reduction Plan | IT Services Company in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/carbon-reduction-plan.md",
+   "note": null
+  },
+  {
+   "url": "/careers",
+   "title": "Tech Careers & IT Job Opportunities in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Careers",
+   "mockup": "design/mockups/06-Careers.html",
+   "contentFile": "content/pages/careers.md",
+   "note": null
+  },
+  {
+   "url": "/cloud-computing",
+   "title": "Reliable Cloud Computing Service Provider in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service hubs",
+   "mockup": "design/mockups/03-IT-Services.html",
+   "contentFile": "content/pages/cloud-computing.md",
+   "note": null
+  },
+  {
+   "url": "/company-profile",
+   "title": "Company Profile | DBAAS UK",
+   "metaDescription": null,
+   "template": "Company pages",
+   "mockup": "design/mockups/02-About.html",
+   "contentFile": "content/pages/company-profile.md",
+   "note": null
+  },
+  {
+   "url": "/consulting-services",
+   "title": "IT Consulting Services | DBAAS LTD",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/consulting-services.md",
+   "note": null
+  },
+  {
+   "url": "/contact",
+   "title": "Contact DBaaS Ltd | Technology Consultation",
+   "metaDescription": null,
+   "template": "Contact and quote",
+   "mockup": "design/mockups/08-Contact.html",
+   "contentFile": "content/pages/contact.md",
+   "note": null
+  },
+  {
+   "url": "/contact-us",
+   "title": "",
+   "metaDescription": null,
+   "template": null,
+   "mockup": null,
+   "contentFile": null,
+   "note": null
+  },
+  {
+   "url": "/custom-software-development",
+   "title": "Custom Software Development Services in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/custom-software-development.md",
+   "note": null
+  },
+  {
+   "url": "/digital-marketing",
+   "title": "Digital Marketing & Growth Engineering Services in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/digital-marketing.md",
+   "note": null
+  },
+  {
+   "url": "/diversity-inclusion",
+   "title": "Diversity & Inclusion Statement | IT Consulting & Managed Services UK",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/diversity-inclusion.md",
+   "note": null
+  },
+  {
+   "url": "/ecommerce-web-development",
+   "title": "E-Commerce Website Development Services | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/ecommerce-web-development.md",
+   "note": null
+  },
+  {
+   "url": "/ethical-statement",
+   "title": "Ethical Statement | Web Development Company in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/ethical-statement.md",
+   "note": null
+  },
+  {
+   "url": "/frameworks",
+   "title": "Compliance Frameworks & Standards | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/frameworks.md",
+   "note": null
+  },
+  {
+   "url": "/gdpr-policy",
+   "title": "DBaasLtd -GDPR-Policy",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/gdpr-policy.md",
+   "note": null
+  },
+  {
+   "url": "/get-quote",
+   "title": "Get Quote",
+   "metaDescription": null,
+   "template": "Contact and quote",
+   "mockup": "design/mockups/08-Contact.html",
+   "contentFile": "content/pages/get-quote.md",
+   "note": null
+  },
+  {
+   "url": "/google-cloud",
+   "title": "Best Google Cloud Computing Service | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/google-cloud.md",
+   "note": null
+  },
+  {
+   "url": "/it-governance-services",
+   "title": "Top IT Governance Services Company in UK  | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/it-governance-services.md",
+   "note": null
+  },
+  {
+   "url": "/it-managed-services",
+   "title": "Best IT Managed Services Company in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/it-managed-services.md",
+   "note": null
+  },
+  {
+   "url": "/it-services",
+   "title": "IT Services | DBAAS LTD",
+   "metaDescription": null,
+   "template": "Service hubs",
+   "mockup": "design/mockups/03-IT-Services.html",
+   "contentFile": "content/pages/it-services.md",
+   "note": null
+  },
+  {
+   "url": "/it-support-services",
+   "title": "Best IT Support & Maintenance Services UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/it-support-services.md",
+   "note": null
+  },
+  {
+   "url": "/microsoft-cloud",
+   "title": "Microsoft Azure Cloud Service Provider | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/microsoft-cloud.md",
+   "note": null
+  },
+  {
+   "url": "/mobile-app-development",
+   "title": "Mobile App Development Services in the UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/mobile-app-development.md",
+   "note": null
+  },
+  {
+   "url": "/modern-slavery",
+   "title": "Modern Slavery Statement \u2013 IT Services UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/modern-slavery.md",
+   "note": null
+  },
+  {
+   "url": "/oracle-cloud",
+   "title": "Dedicated Oracle Cloud Management Services in UK| DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/oracle-cloud.md",
+   "note": null
+  },
+  {
+   "url": "/privacy",
+   "title": "",
+   "metaDescription": null,
+   "template": null,
+   "mockup": null,
+   "contentFile": null,
+   "note": null
+  },
+  {
+   "url": "/privacy-policy",
+   "title": "DBaasLtd - Policy",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/privacy-policy.md",
+   "note": null
+  },
+  {
+   "url": "/profile-download",
+   "title": "",
+   "metaDescription": null,
+   "template": null,
+   "mockup": null,
+   "contentFile": null,
+   "note": null
+  },
+  {
+   "url": "/qa-testing-services",
+   "title": "QA Testing Services in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/qa-testing-services.md",
+   "note": null
+  },
+  {
+   "url": "/saas-platform",
+   "title": "SaaS-Platform For Business & IT Success| DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/saas-platform.md",
+   "note": null
+  },
+  {
+   "url": "/security-policy",
+   "title": "DBaasLtd - Security Policy",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/security-policy.md",
+   "note": null
+  },
+  {
+   "url": "/sustainability",
+   "title": "Sustainability Statement \u2013 IT Services UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/sustainability.md",
+   "note": null
+  },
+  {
+   "url": "/terms",
+   "title": "Database Management & | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Policies and statements",
+   "mockup": "design/mockups/09-Policy-GDPR.html",
+   "contentFile": "content/pages/terms.md",
+   "note": null
+  },
+  {
+   "url": "/ui-and-ux-design",
+   "title": "Enterprise UI/UX Design Solutions | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/ui-and-ux-design.md",
+   "note": null
+  },
+  {
+   "url": "/web-design-and-app",
+   "title": "Reliable Web Design & Development agency in UK | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/web-design-and-app.md",
+   "note": null
+  },
+  {
+   "url": "/web-design-and-revamp",
+   "title": "Creative Web Design and Development Agency | DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Service detail",
+   "mockup": "design/mockups/05-Service-Detail-Managed-IT.html",
+   "contentFile": "content/pages/web-design-and-revamp.md",
+   "note": null
+  },
+  {
+   "url": "/website-services",
+   "title": "Web Services  in UK| DBaaS Ltd",
+   "metaDescription": null,
+   "template": "Web services hub",
+   "mockup": "design/mockups/04-Web-Services.html",
+   "contentFile": "content/pages/website-services.md",
+   "note": null
+  }
+ ]
+}
