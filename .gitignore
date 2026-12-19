@@ -1,0 +1,45 @@
+# dependencies
+/vendor/
+/node_modules/
+
+# build output
+/public/build/
+/public/hot
+/release/
+
+# the developer computer's copy of the host's data folder (.env, storage), and Docker's mount points
+/.local/
+/public/media/
+/public/page-cache/
+/public/storage
+
+# settings and secrets
+.env
+.env.*
+!.env.example
+/auth.json
+/deploy/trial/config.php
+
+# Laravel in a plain checkout
+/storage/*.key
+/storage/pail
+
+# testing
+.phpunit.result.cache
+/.phpunit.cache/
+/coverage/
+/playwright-report/
+/test-results/
+/blob-report/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+/.idea/
+/.vscode/*
+!/.vscode/extensions.json
+
+# hosting trial files tried locally (deploy/trial)
+/public/server-check-*.php
+/public/htaccess-test-*/
