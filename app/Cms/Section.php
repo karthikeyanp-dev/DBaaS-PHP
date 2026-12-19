@@ -123,21 +123,30 @@ final class Section
     public function check(array $section, Check $check): array
     {
         $problems = new Problems;
+        $this->checkInto($section, '', $problems, $check);
 
+        return $problems->all();
+    }
+
+    /**
+     * The same as check(), with the problems added under a path, as when the section stands in a page.
+     *
+     * @param  array<array-key, mixed>  $section
+     */
+    public function checkInto(array $section, string $path, Problems $problems, Check $check): void
+    {
         if (! Ids::isValid($section['id'] ?? null)) {
-            $problems->add('id', 'This section has no id.');
+            $problems->add(Path::join($path, 'id'), 'This section has no id.');
         }
         if (($section['type'] ?? null) !== $this->type) {
-            $problems->add('type', "This is not a section of the kind '{$this->type}'.");
+            $problems->add(Path::join($path, 'type'), "This is not a section of the kind '{$this->type}'.");
         }
         if (isset($section['hidden']) && ! is_bool($section['hidden'])) {
-            $problems->add('hidden', 'This must be yes or no.');
+            $problems->add(Path::join($path, 'hidden'), 'This must be yes or no.');
         }
 
         $hidden = ($section['hidden'] ?? false) === true;
-        Shape::object($this->all(), $section, '', $problems, $hidden ? Check::Save : $check, ['id', 'type', 'hidden']);
-
-        return $problems->all();
+        Shape::object($this->all(), $section, $path, $problems, $hidden ? Check::Save : $check, ['id', 'type', 'hidden']);
     }
 
     /**

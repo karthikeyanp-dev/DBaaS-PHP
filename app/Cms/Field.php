@@ -15,6 +15,8 @@ use App\Cms\Fields\ParagraphField;
 use App\Cms\Fields\PictureField;
 use App\Cms\Fields\ReferenceField;
 use App\Cms\Fields\ReferencesField;
+use App\Cms\Fields\SectionField;
+use App\Cms\Fields\SectionsField;
 use App\Cms\Fields\TextField;
 use App\Cms\Fields\ToggleField;
 
@@ -127,7 +129,27 @@ abstract class Field
         return new ReferencesField($kind, $label);
     }
 
+    /** One section of a fixed kind in its fixed place, such as the top of a page. */
+    public static function section(Section $section, string $label = ''): SectionField
+    {
+        return new SectionField($section, $label);
+    }
+
+    /** The sections of a page, of every kind in the gallery. */
+    public static function sections(string $label = 'Sections'): SectionsField
+    {
+        return new SectionsField($label);
+    }
+
     // Shared pieces (docs/content-model.md, "Shared pieces").
+
+    /** Up to two buttons, each an item of its own so it can be moved and hidden. */
+    public static function buttons(int $max = 2): ListField
+    {
+        return self::list('Buttons')->max($max)->item([
+            'link' => self::link('Button')->required(),
+        ]);
+    }
 
     /** white, tint (light tint) or deep (dark purple). */
     public static function background(string $default = 'white'): ChoiceField
