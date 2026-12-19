@@ -28,6 +28,8 @@ const SIGNED_IN_ONLY = [
 // Admin addresses an editor may open. Every other one is for admins only.
 const FOR_EDITORS = [
     'admin',
+    'admin/pictures-and-files',
+    'admin/pictures-and-files/upload',
 ];
 
 /**

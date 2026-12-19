@@ -19,7 +19,9 @@
         "ext-tokenizer": "*",
         "ext-xml": "*",
         "ext-zip": "*",
+        "enshrined/svg-sanitize": "^1.1",
         "filament/filament": "^5.12.7",
+        "intervention/image": "^4.4.4",
         "laravel/framework": "^13.48"
     },
     "require-dev": {
