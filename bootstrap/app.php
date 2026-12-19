@@ -1,6 +1,11 @@
 <?php
 
+use App\Http\Middleware\EndStaleSessions;
+use App\Http\Middleware\RequireFinishedCode;
 use App\Support\HostLayout;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +28,19 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->group('site', [
             SubstituteBindings::class,
         ]);
+
+        // Admin addresses outside Filament (the editor, canvas, operations, uploads, CSV and downloads), on top of
+        // 'web': the same checks as the admin pages, in the same order (BUILD-PLAN.md, "Security").
+        $middleware->group('admin', [
+            EndStaleSessions::class,
+            Authenticate::class,
+            AuthenticateSession::class,
+            RequireFinishedCode::class,
+        ]);
+
+        // Laravel moves sign-in checks ahead of other middleware. Ours must run before Filament's, so that a
+        // switched-off person is signed out instead of being shown a refusal while still signed in.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: EndStaleSessions::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

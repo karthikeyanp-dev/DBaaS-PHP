@@ -3,8 +3,10 @@
 namespace App\Providers\Filament;
 
 use App\Auth\AdminAppAuthentication;
+use App\Filament\Auth\RequestReset;
 use App\Filament\Auth\SetUpApp;
 use App\Filament\Auth\SignIn;
+use App\Http\Middleware\EndStaleSessions;
 use App\Http\Middleware\RequireFinishedCode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -34,7 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(SignIn::class)
-            ->passwordReset()
+            ->passwordReset(RequestReset::class)
             // Filament decides when it registers its routes whether a code is required, before anybody has signed in.
             // So it is required for everybody here, and our middleware decides per person: admins need a code,
             // editors use the password only.
@@ -64,8 +66,10 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // Persistent, so Livewire's requests from these pages are checked the same way.
             ->authMiddleware([
+                EndStaleSessions::class,
                 Authenticate::class,
-            ]);
+            ], isPersistent: true);
     }
 }
