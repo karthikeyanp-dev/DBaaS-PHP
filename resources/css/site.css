@@ -1,0 +1,9 @@
+/*
+ * The website's stylesheet. Phase 1 puts the design tokens of design/README.md into @theme and switches off
+ * Tailwind's own colours, sizes and breakpoints, so a class can only use a value of the design.
+ * Only our own templates and scripts are scanned for classes, never the mockups.
+ */
+@import 'tailwindcss' source(none);
+
+@source '../views';
+@source '../js';

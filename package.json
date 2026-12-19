@@ -1,0 +1,27 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "name": "dbaas-website",
+    "private": true,
+    "type": "module",
+    "description": "Front-end build and browser tests of the DBaaS Ltd website. Runs on the developer computer only: the host never runs Node.",
+    "engines": {
+        "node": ">=24"
+    },
+    "scripts": {
+        "dev": "vite",
+        "typecheck": "tsc --noEmit",
+        "build": "tsc --noEmit && vite build",
+        "check": "docker compose exec -T app composer check && npm run build",
+        "test:e2e": "playwright test",
+        "services:up": "docker compose up -d --wait",
+        "services:down": "docker compose down"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.66.0",
+        "@tailwindcss/vite": "4.3.5",
+        "laravel-vite-plugin": "3.2.1",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.1.2",
+        "vite": "8.4.4"
+    }
+}
