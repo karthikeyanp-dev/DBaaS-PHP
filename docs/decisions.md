@@ -252,6 +252,21 @@ in those projects' `docs/decisions.md`.
   `docs/open-questions.md` until they are answered: the upload limits, two admins at handover without recovery codes,
   scanning the QR code with a real phone, and Phase 1 on the host.
 
+## 20 Dec 2026: Phase 2, proof of the editor
+
+### Built ahead of the hosting trial (decided by Arwin)
+
+- **Phase 2 is built on the developer computer before the hosting trial has run** on the client's account. The plan said
+  Phase 2 needs the trial passed; Arwin chose to build it in Docker meanwhile. It cannot be called done until it is tried
+  on the host ("Done when"), and the trial still decides whether the plan holds for this account.
+
+### Versions, pinned on 20 Dec 2026
+
+- **Alpine.js 3.17.6** (it brings `@vue/reactivity` 3.5.48 and `@vue/shared` 3.5.48) and **SortableJS 1.15.7**, all MIT,
+  developer computer only: the built bundle goes up with the release. Neither ships TypeScript types, so the editor
+  declares the few parts it uses itself instead of adding `@types/alpinejs` and `@types/sortablejs`, which are not in the
+  plan's table.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins
