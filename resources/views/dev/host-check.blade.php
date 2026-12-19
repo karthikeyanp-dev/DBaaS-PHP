@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Host layout check</title>
+    <x-site.font-preload />
     @vite(['resources/css/site.css', 'resources/js/site.ts'])
 </head>
 <body class="host-check">
