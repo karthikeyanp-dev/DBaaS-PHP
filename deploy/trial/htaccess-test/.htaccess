@@ -1,0 +1,25 @@
+# DBaaS hosting trial: the .htaccess features the website relies on (deploy/trial/README.md).
+# Upload this folder into the document root as htaccess-test-<token>/; server-check.php asks for its addresses.
+
+<IfModule mod_negotiation.c>
+    Options -MultiViews -Indexes
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-DBaaS-Trial "headers-work"
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # A rewrite: /<folder>/rewritten serves static.txt.
+    RewriteRule ^rewritten$ static.txt [L]
+
+    # The website's page-cache rule, here for this folder: GET or HEAD only, no query string, letters, digits, -, _ and /
+    # only, and a file in cache/ with exactly that name. Apache serves it without starting PHP.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{QUERY_STRING} ^$
+    RewriteCond %{REQUEST_URI} ^(.*)/cached/[A-Za-z0-9/_-]+$
+    RewriteCond %{DOCUMENT_ROOT}%1/cache/$1.html -f
+    RewriteRule ^cached/([A-Za-z0-9/_-]+)$ cache/$1.html [L]
+</IfModule>
