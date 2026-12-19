@@ -1,0 +1,433 @@
+# Decisions log
+
+Newest decisions win, and this file wins over every other one, `BUILD-PLAN.md` included. It starts with the PHP project of
+19 Dec 2026. "Carried over" holds what was settled in the Next.js version (`D:\Workspace\Development\DBaaS-Site`, Phases 0
+to 6) and in the Payload project before it, and still applies here. It is rewritten for PHP, not copied: the full logs stay
+in those projects' `docs/decisions.md`.
+
+## 19 Dec 2026: the same website and CMS in PHP and MySQL, on the client's cPanel hosting (decided by Arwin)
+
+- **Why:** the client has only cPanel hosting (Apache or LiteSpeed with PHP and MySQL). The Next.js version needs Node.js and
+  PostgreSQL, so it would need Azure at about $30 to $55 a month.
+- **What stays the same:** the approved design, all 42 documents (9 pages, 23 services, 10 policies) with their exact
+  addresses and the 5 redirects (47 addresses), the prepared content, click to edit with the design protected, and every
+  rule in `docs/site-behaviour.md`.
+- **Foundation:** Laravel 13 (PHP 8.3+, security fixes until 17 March 2028). **Admin screens** for lists, enquiries, people
+  and settings: Filament 5. **Editor:** sections drawn by the server (Blade) for the website and the editor, with a light
+  TypeScript and Alpine.js editor built with Vite.
+- **Weakest hosting it must run on:** PHP 8.3+, MySQL 8.0+ or MariaDB 10.6+ still patched by the host, cron, no SSH, no
+  Composer or Node on the server. The targets are MySQL 8.4 and MariaDB 10.11 / 11.4; MySQL 8.0 and MariaDB 10.6 only with
+  the host's written patch cover.
+- **Built from scratch in `D:\Workspace\Development\DBaaS-PHP`.** `DBaaS-Site` stays exactly as it is: nothing in it is
+  changed and no application code is copied. Its design, content and docs are copied as material.
+- **The promise to the client depends on the hosting trial** passing on their own account (`BUILD-PLAN.md`, "The hosting
+  trial"). A test cPanel account gives provisional evidence only.
+- **The plan is `BUILD-PLAN.md`,** revised the same day after `BUILD-PLAN-REVIEW.md` and a second review ("Changes after
+  review"). Work stops for review after each phase. 29 to 38 developer days; no launch date before the re-estimate after
+  Phase 2. The new quote replaces the proposal's timeline.
+- **Settled in the plan, and therefore decisions here too:**
+  - one folder layout on every cPanel account: `dbaas/` (with `current.php`, `artisan`, `releases/`, `data/`) beside the
+    document root, which never has to change; our own `index.php`; switching releases by one small file;
+  - one way to go live (`GoLive`): revision, 301s, search rebuilt in full, then the whole page cache emptied;
+  - a static page cache served by `.htaccess` (`GET` and `HEAD`, no query string, safe characters only) with a generation
+    number against stale renders; pages that show vacancies are never cached;
+  - public pages have no session and set no cookies; public forms carry no session token;
+  - every email is a delivery row with an immediate try and retries by cron every minute;
+  - first install by a one-time cron job (`site:install`), no install page; the import fills empty content tables only;
+  - migrations only add; the way back needs only File Manager and phpMyAdmin;
+  - nightly backups by cron, encrypted, kept 30 days, sent off the server.
+- **To agree with the client** (in `docs/open-questions.md`): what goes live when saved, without undo (lists, files,
+  settings, redirects); the launch scores; two admins at handover; upkeep after handover; how long enquiries are kept.
+
+## 19 Dec 2026: Phase 0 set-up
+
+### The pack
+
+- **Copied unchanged from `DBaaS-Site`:** `design/`, `content/`, `assets/`, `docs/content-model.md`,
+  `docs/site-behaviour.md`, `docs/BRD.md` and `docs/proposal.md`; 171 files, compared byte for byte afterwards.
+  `docs/site-behaviour.md` then got a PHP column in its environment settings table. `DBaaS-Site` was not changed.
+- **Written new:** `CLAUDE.md`, this file and `docs/open-questions.md`. The Laravel skeleton's own `CLAUDE.md` and
+  `AGENTS.md` (Laravel Boost) were not used: Boost is not in the plan's package table.
+
+### Versions, pinned on 19 Dec 2026
+
+- **PHP side:** PHP 8.3 (`config.platform.php` 8.3.0), Laravel 13.48.0, Pest 4.7.8 with `pest-plugin-laravel` 4.1.0,
+  Larastan 3.16.0 (level 8), Pint 1.33.0. Pest 5 exists but needs PHP 8.4, so the plan's Pest 4 stays. Filament 5 is added
+  in Phase 1.
+- **Node side** (developer computer only): Vite 8.4.4, `laravel-vite-plugin` 3.2.1, Tailwind CSS 4.3.5 with
+  `@tailwindcss/vite` 4.3.5, TypeScript 7.1.2, `@playwright/test` 1.66.0. Exact versions in `package.json`. Node 24 or newer
+  (`engines`). Playwright stays at 1.66.0 because 1.66.1 needs a browser build that is not on this computer, and 1.66.0
+  uses the Chromium already there, so nothing had to be downloaded.
+- **Left out of the skeleton:** `laravel/pail` and `laravel/pao` (not in the plan), the npm packages `concurrently` and
+  `@laravel/multiplex` and the Bunny fonts link (the fonts are self-hosted in Phase 1), the example tests and the welcome
+  page. `laravel/tinker` is a developer tool only (`require-dev`).
+
+### Local work
+
+- **PHP runs only in Docker,** on `php:8.3-apache` (Debian), with the extensions the plan needs: `pdo_mysql`, `gd` with WebP,
+  JPEG and FreeType, `zip`, `intl`, `bcmath`, `opcache` and PHP's own. GD only, no Imagick, as on the weakest host. Composer
+  and the MariaDB client (`mysqldump`) are in the image. `memory_limit` 256M, uploads 64M, as asked of the host.
+- **Node and Playwright run on Windows.** `node_modules/` holds Windows builds, so the container cannot run Vite. Therefore
+  `composer check` (in the container) runs Pint, Larastan, Pest on MariaDB 10.11 and Pest on MySQL 8.4, and `npm run check`
+  (on Windows) runs `composer check` in the container and then `npm run build`. **This differs from the plan,** which put
+  `npm run build` into `composer check`.
+- **Laid out like the host:** this folder is mounted as `dbaas/releases/dev/`, `public/` as `public_html/`,
+  `docker/current.php` and `deploy/artisan` beside `releases/`, and `.local/data/` (not in Git) as `data/`. `media/` and
+  `page-cache/` are Docker volumes, because Windows folders ignore capitals.
+- **Ports:** app 8400, MariaDB 3407, MySQL 3408, Mailpit 1027 (SMTP) and 8027 (inbox), Vite 5173. They differ from
+  `DBaaS-Site` (3300, 3320, 3330, 5433, 1026, 8026), so both can run at once.
+- **Databases** on both servers: `dbaas`, `dbaas_test`, `dbaas_e2e`, `dbaas_trial` and `dbaas_trial_restore`
+  (`docker/db/init.sql`). Tests refuse a database whose name does not end in `_test` (`tests/TestCase.php`).
+- Apache hides its version (`ServerTokens Prod`), as the host should.
+
+### How the code finds the host layout
+
+- **`public/index.php` is our own.** It knows only where `dbaas/` is (`dirname(__DIR__).'/dbaas'`, one line to change at
+  install), reads `current.php`, checks the release name and starts that release. Without a valid `current.php` it answers
+  503 "The website is being set up". In a plain checkout (with `vendor/` beside `public/`) it starts that checkout, so the
+  usual Laravel tools still work.
+- **`deploy/artisan` is the launcher** for cron: it reads `current.php` and runs that release's artisan.
+- **`app/Support/HostLayout.php`** sees `current.php` two folders above a release inside `releases/`, and then moves
+  storage to `data/storage`, `.env` to `data/`, and the public path to the document root named in `current.php`. Nothing is
+  configured by hand.
+- **`bootstrap/cache/` stays inside the release.** It holds that release's compiled config and package lists, which must
+  not be shared with the next release.
+- **Public routes live in `routes/site.php`,** in a middleware group `site` that has only route bindings: no session, cookie
+  or CSRF middleware. A test checks that `/` sets no cookie.
+- **Phase 0's page at `/`** (`HostCheckController`) shows that a page reads the database through the host layout. It answers
+  only in `local` and `testing` and gives 404 otherwise. Phase 3 replaces it with the home page.
+- **`/up`** is Laravel's own health route: 200 when the app starts. Whether it should also check the database, as the
+  Next.js `/api/health` did, is settled in Phase 7 with the host's monitoring.
+- `config/filesystems.php` has one small change from the skeleton, so that Larastan's level 8 accepts it.
+- The skeleton's `public/robots.txt` (which let every search engine in) was removed: `robots.txt` is drawn by the site in
+  Phase 4 from `SITE_ENV`, and a file in the document root would be served instead.
+
+### Checks
+
+- Pint with Laravel's preset (not run on `design/`, `content/` or `assets/`); Larastan level 8 over `app/`, `bootstrap/`,
+  `config/`, `database/`, `routes/`, `public/index.php`, `deploy/artisan`, `deploy/current.php` and `deploy/trial/`.
+- Architecture tests: no `dd`, `dump`, `ray` or `var_dump`; strict comparisons in `app/`.
+- Playwright runs Chromium only for now. Firefox, WebKit and the iPhone project, which the plan wants, need a browser
+  download first (asked in `docs/open-questions.md`).
+- Files go into Git with LF line endings (`.gitattributes`).
+
+### The hosting trial tooling (`deploy/trial/`)
+
+- **`server-check.php`** reports every item of "Hosting the site needs" for the website's PHP and, run from cron, for
+  cron's PHP, and compares the two. It answers 404 unless its file name carries a random token
+  (`server-check-<16 or more letters and digits>.php`). It also checks the database features the CMS relies on (exact-case
+  slugs, a unique stored generated column, emoji, `FOR UPDATE`), SMTP, Turnstile with Cloudflare's test secret, the backup
+  destination and the `.htaccess` rules of the page cache.
+- **`backup-trial.php`** (cron only) dumps a test table with `mysqldump` and with our own PHP dump, packs it with test files
+  into an AES-256 zip, sends it off the server (FTP, FTPS or S3-compatible), fetches it back, restores it into a second
+  database and folder and compares checksums. It refuses databases that hold anything but its test table.
+- **SFTP is only checked for a connection** by the trial: sending over SFTP from plain PHP needs the `ssh2` extension,
+  which cPanel hosts rarely have. The website itself would use `league/flysystem-sftp-v3`, which needs no extension.
+- **`mysqldump` from MariaDB 11.8 insists on TLS;** when the server offers none, the trial tries again without it and says
+  so.
+- **Tried on this computer** against MariaDB 10.11, MySQL 8.4, Mailpit and Apache: both scripts pass. **Not tried yet:**
+  SMTP with STARTTLS or TLS, the FTP, FTPS, S3 and SFTP destinations, and LiteSpeed. The trial on the client's account
+  waits for their permission (`docs/open-questions.md`). The steps are in `deploy/trial/README.md`.
+
+## Carried over (still valid)
+
+From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins
+and the old rule is under "Superseded".
+
+### Scope
+
+- Scope is test.dbaasltd.com: DBaaS Ltd, a UK company, 42 documents and 3 PDFs. Package A: everything editable.
+- Targets: mobile LCP under 2 s, WCAG 2.1 AA, UK GDPR cookie consent. The Lighthouse scores are to be agreed (proposed: 95
+  for speed, 95 for accessibility, 100 for SEO).
+- No Payload and no page-builder product. "Click to edit, design protected": all content can be changed, and sections and
+  cards can be added, moved, copied, hidden and deleted, with approved looks only. No free placement.
+
+### Design
+
+- The design to build is "test.dbaasltd.com revamp" (v3) in `design/`.
+- Owner's review changes, already in the mockups: section intros sit under their heading, left aligned; "(required)" stays on
+  the label line; the home stats card straddles the bottom of the hero; the Progress logo is
+  `assets/clients/progress-partner.png` in a pill; home "all services" tiles are tinted with a round arrow button.
+- The placeholder stepper on the live /website-services page ("Collect Specimen") is dropped.
+- Error colour **#B42318** with a screen-reader "Error:" prefix. Card numbers **#9160A5** and step numbers at **45%** opacity,
+  because the mockups' values are too pale to read.
+- **Tailwind's own colours, sizes, shadows and breakpoints are switched off,** so a class can only use a value of the design.
+  A test checks the tokens against `design/README.md`.
+- Plus Jakarta Sans for headings, Inter for body.
+- **Icons** come from `design/icons/` only; content may use 31 of the 36, the other five belong to the interface. No icon
+  library.
+- The header switches between phone menu and menu bar at **1120 px**, and the sticky Call / Get a quote bar with it. The bar
+  is `position: sticky`, last in the page wrapper.
+- Sub-menus have **two levels** (the cloud platforms under "Cloud computing"), open on hover or with an arrow button, and fold
+  open on phones. Company profile and Frameworks are under About; Accreditations is its own item.
+- Type details measured from the mockups: card titles, eyebrows, 16 px and 14 px text use line height 1.6; form panel titles
+  are 30 px; policy h1 is 52 px; hints are 13 px; fields are semibold; submit buttons are 17 px with 28 px sides.
+- Two-column sections use the mockups' flex bases and stack when they do not fit: numbered list 420/480 px, FAQ 340/560 px
+  (grow 1:2), numbered process steps 360/520 px (grow 1:1.4).
+- Card grids of four that do not fill their rows stay three wide until 1308 px. About "Engineered for certainty" and
+  "Capabilities & support" are four columns. IT "Value" and Careers "Culture" use unboxed cards.
+- "Three in a row" never shows four. "Four in a row" shows three on a smaller computer when the last row would not be full,
+  as the mockup of About does.
+- Service tiles and related-service cards show the service name; catalogue cards show the longer card title.
+- A hero with one paragraph uses the 18 px body style; the bold lead is the short line above it.
+- In numbered lists with the heading on the left, the heading stays in view until the list has passed.
+- Button labels may wrap on phones. Below 1000 px policy pages keep "Other policies" under the body and hide "On this page".
+- Company profile panel: normal section space after a hero or at the end of a page, as in the mockup on About.
+- **Colours follow from the place** where a free choice could break the design: trust panels are dark, light, dark; only the
+  dark style of the process steps stands on dark purple. Buttons find their colours on dark backgrounds themselves.
+- Two logos are white, "HM Government G-Cloud supplier" and "Crown Commercial Service supplier", for dark purple only. On a
+  light background the logos of the same names without "supplier" are used.
+- Own choices where no mockup shows it: wide text is 1040 px at most, a video 960 px; a process step without a text is drawn
+  smaller; numbers stand on the left when no card of the section has an icon; "On this page" in policies does not mark the
+  current part. Contact and quote pages: the introduction is in normal text and the names of the four steps end with a full
+  stop, as in the mockup.
+- Questions, jobs and phone menu groups open without scripts (`<details>`). A video loads nothing before a visitor presses
+  play.
+- No scroll animations and no promotional pop-up. The search page and the cookie notice have no mockup: both are made from
+  the existing colours and building blocks. The magnifying glass stands before "Get a quote"; on phones the search is the
+  last line of the menu.
+
+### Pages, addresses and SEO
+
+- Every current URL is kept, matched exactly and case-sensitively. `/home` and deeper paths are 404s.
+- Real 301s, with the query string kept: /about-us, /contact-us, /privacy, /profile-download (to the company profile page)
+  and /software-services (to `/Software-services`, which must not loop).
+- "Cloud computing" is a service. "Get a quote" goes to /get-quote; contact buttons go to /contact.
+- Breadcrumbs: Home / hub / service; Home / Policies (no link) / policy; frameworks have no hub.
+- An unknown address gets the finished "Page not found" page from the server, header and footer included, with status 404.
+- Publishing refreshes the whole public site at once, because shared parts are on every page.
+- Without an SEO description a page uses its own introduction, cut to 160 characters. Without a share picture it uses its
+  hero picture. A shared link shows a JPEG, because pictures are stored as WebP; the JPEG, and a PNG for the browser's tab,
+  are made when first asked for and kept.
+- Every page is hidden from search engines unless `SITE_ENV=production`: in the page, in a header and in `robots.txt`. The
+  sitemap lists published pages only.
+- Links are plain links; a page is small, so a full load is quick.
+
+### Editing
+
+- **The editor shows the real page in a frame,** drawn with the website's own templates and stylesheet, so phone and tablet
+  widths are real. The computer width is at least 1120 px and is scaled down on smaller screens. The editor needs a screen of
+  at least 1001 px; smaller ones get a message and the links to the other admin pages.
+- Words are typed on the page. Icons, links, pictures and the look of a section have a small window beside them. There is no
+  form view and no separate preview.
+- **Saved by itself** 0.8 seconds after the last change, and at the latest after 5. Without a connection it keeps trying and
+  says so. Typing without a pause of a second is one step of undo.
+- **Two people on one page:** changes to different things are both kept. When both change the same thing, the second change
+  is not saved over the first: the editor shows both versions and asks. That window cannot be closed without an answer.
+- **Publish lists what will change** in plain words, and what is still missing with a "Show me" button. Required fields that
+  are empty stop publishing; a picture without a description is only pointed out. "Saved. Everything is live" compares the
+  content, not version numbers: changes that were taken back count as live.
+- **A draft may be unfinished, a published page may not.** Saving checks the shape and the limits; publishing also lists what
+  is missing.
+- Cards can be moved by dragging (mouse or finger), with the arrow keys on "Move", and with two arrow buttons.
+- **Cards and buttons can be hidden.** The server leaves them out of the public page, and they do not count in the numbers on
+  the cards.
+- **The focus point and the description belong to the place on the page,** starting from those of the file. The same picture
+  can be cropped and described differently elsewhere.
+- **A field can depend on another** (`when`): the hero asks for a video only when it shows a video.
+- **A section is stored flat:** its id, type, "hidden", then its fields and options.
+- **Long text is a small tree of our own,** never HTML, so nothing unsafe can be stored. Links to pages and files keep their
+  id, so they survive a change of address. In the editor (Lexical) such a link is `https://cms.invalid/document/<id>`, an
+  address that can never be followed. Whatever is typed or pasted is reduced to what the tree can hold. Shift+Enter starts a
+  new paragraph, because a line break inside one cannot be stored.
+- **What a section shows is chosen in that section:** staff pick the services, certificates and logos there and put them in
+  order there. Services, certificates, logos and vacancies that are not live are never drawn, also not in the editor.
+- A list never carries its own place on the page: width and position belong to an element around it, because the editor puts
+  an element around each list for "Add".
+- A form and the job board can stand once on a page (`once` in the definition, checked by the server). The gallery shows them
+  as "Already on this page". The gallery draws each section from its sample with the real template, in a small frame made
+  only when it comes into view.
+- **Header, footer and phone bar** are drawn in the editor from the draft menu, each with "Shows on every page". The main menu
+  is changed in an outline window beside the header (three levels; Move in and Move out rebuild an item for its new level);
+  the header button, the footer and the phone bar are changed in place. Company details are shown in the editor but changed
+  in Settings, with the note "Company details are changed in Settings".
+- **One Publish for the page and the menu together:** the window lists the changes per document with a tick for each, and
+  publishes the ticked ones in one transaction, or none. The menu and any other document beyond the page is ticked only when
+  this person made its last change; otherwise it is not ticked and the window says who did.
+- **Publish checks** (warnings, publishing still possible): sample words from the gallery left in a section (field by field,
+  link words left out); a page going live for the first time that no menu item or link leads to; a search title over 60 or a
+  description over 160 characters; a link that types the address of a page of this website instead of choosing the page.
+- **History** lists the versions that were live. "Bring this version back" turns it into ordinary operations, so it is one
+  step of undo, keeps the address, and is not live until Publish. The import writes a first version of every document,
+  called "What the website started with".
+- "Change" beside each service, certificate and logo in the list of a section opens a window with its fields and "Also shown
+  on: …". Company details, the words of the forms and vacancies carry a link to where they are changed, opened in a new tab.
+
+### Addresses and the bin
+
+- **Only admins change the address of a page that is or was live, or delete such a page,** and only admins bring a live page
+  back or remove it for good. Nobody changes the home page's address; anybody may change the address of a page that has never
+  been live. The server checks the role for each of these, also when it arrives as an operation.
+- **Deleted pages go to a bin** with their history, from which they can be brought back. Before a page is deleted, the
+  editor says what links to it, which old addresses lead to it and whether it is live, and asks where its address should
+  lead: a live page, or "Page not found". The home page cannot be deleted. Brought back, a page is a draft that is not live,
+  with `-2` added when its address was given away. Only "Remove for good" deletes it from the database.
+- **A new address goes live with a redirect from the old one.** Redirects point to the page, not to an address, so they never
+  make a chain or a circle. A page that takes an address over removes the redirect that had it. Redirects say why they exist
+  (`import`, `address`, `deleted`, `manual`).
+- New pages get their address from their name (`Our partners & friends` becomes `/our-partners-friends`), start with their
+  name as the heading and no sections, and are not live until published. A copy has ids of its own and the address `…-copy`.
+
+### Lists, files and settings
+
+- Editors may delete vacancies, certificates and logos into a bin and bring them back; only admins remove them for good.
+  Editors may also delete pages that have never been live.
+- Delete takes an entry off the website at once. Pages that had chosen it keep their choice, so it stands in its old place
+  when it comes back. A vacancy in the bin keeps its key, so a visitor who still has the old form open never applies for
+  another job.
+- **A vacancy disappears by itself after its closing date,** at the end of that day in the United Kingdom.
+- Warnings: a role that is closed or past its closing date, and a new certificate or logo that no page shows yet.
+- **Who gets the forms by email is a record of its own** (recipients). For an editor it does not exist: the server neither
+  sends it nor takes changes to it. It is never part of what a page or the editor is drawn with.
+- **Only admins delete files and enquiries, and for good.** A file used on a live page or in a draft cannot be deleted: the
+  places are listed. When only History or the bin still uses it, there is a warning with the numbers first. "Where is this
+  used" looks for the file's id in every document, draft and published, of every kind.
+- **Replacing a file keeps its id,** so every page that uses it shows the new one at once, after a window that lists where it
+  shows. The old version stays under "Earlier versions" and can be put back; putting back swaps the two, so nothing is lost.
+  A picture can only be replaced by a picture, a PDF by a PDF. File search covers the name, the description and the caption.
+
+### Sign-in and people
+
+- **Admins need a code from an authenticator app** as well as the password; editors need the password only. The app is set up
+  at the first sign-in. There are no recovery codes (still asked in the open questions). For a lost phone another admin
+  chooses "New authenticator app", which clears the app and signs that person out; the window warns to check that it is
+  really them asking.
+- A session ends after 12 hours without use and after 7 days at the latest. Resetting the password signs out everywhere.
+- Limits in 15 minutes: 5 tries for one address from one place, 20 for one address, 30 from one place. Reset emails: 3 an
+  hour; the link works once, for 60 minutes. The network address of a try is kept for one day.
+- **Admins add people under People.** The person gets an email with a link to choose their own password: it works once, for 3
+  days. Nobody sets a password for somebody else. "Send the link again" ends the earlier link. "Forgot your password?" never
+  ends an invitation that lasts longer, and whichever link is used first ends the others.
+- **Accounts are switched off, never deleted,** so the name stays with what the person changed. Switched off: signed out
+  everywhere, links end, sign-in refused. Switched on again: the same password works.
+- **Nobody can lock everyone out.** Nobody switches themselves off or takes away their own admin role, and the last admin who
+  can sign in cannot be switched off or made an editor. Each change locks the accounts first, so two admins at the same moment
+  cannot get round it. A new role counts at once, also for people who are signed in.
+- A name or email address cannot be changed (still asked in the open questions).
+
+### Redirects
+
+- Admins add, change and remove redirects under Settings, besides those from the import. A target is a live page chosen from a
+  list (it follows the page when its address changes), a file of the website or an `https://` address.
+- Refused on the server: the home page, the admin and editor, the reserved addresses, the website's own addresses, an address
+  that has a redirect already, a live page or one waiting to go live, a redirect to itself or in a circle, `javascript:` and
+  other kinds of address, `http://` of another website, and addresses with a name or password in them.
+- Chains are never stored: a target that is itself redirected is followed to its end, and redirects that led to a new old
+  address are moved to the end as well.
+
+### Forms and enquiries
+
+- Four forms: contact, quote, certificate request, CV. One description per form draws the fields, checks them in the browser
+  and checks them again on the server. The kind of form is fixed by its address, never by the request.
+- Order of checks: honeypot, then all fields and the file together, then rate limit, then Turnstile, then save, then email.
+  A filled honeypot gets the normal "could not confirm" error, not a false success.
+- What was typed and the chosen file stay after an error. An error summary takes the focus and links to each field. A field
+  with an error is checked again as it changes; other fields are not judged while typing.
+- Files: 5 MB at most, judged by content, and the content must match the extension. Word files with macros are refused, old
+  `.doc` files as well as `.docx`. Always served as a download, never cached, only to signed-in admins, and opening one is
+  written to the audit log.
+- Rate limit: 5 valid submissions per visitor address in 10 minutes. Only the last entry of `X-Forwarded-For` is trusted, or
+  the header named in `CLIENT_IP_HEADER`. The address is not stored or logged.
+- Turnstile loads on first contact with a form and fails closed. Our server does not send the visitor's address to
+  Cloudflare. Its keys are read while the site runs, so one release serves staging and the live site.
+- A failed email never loses a submission and is logged without personal data. Files are never attached. The confirmation
+  email contains nothing the visitor typed except their name, and not even that if it looks like a link. With an SMTP user
+  name set, an unencrypted connection is refused.
+- The CV form has an optional "Role" list that "Apply now" fills in. A job that closed while somebody was writing is kept as
+  the answer to "Role", by its name. The certificate form's tick box confirms accuracy, not consent, and is stored as such.
+- The body of a form is limited to 8 MB, so a file slightly over 5 MB gets our own message.
+- An enquiry is stored in the words the visitor saw (field, label and answer), so it can still be read after a label or an
+  option has changed.
+- Without JavaScript the Next.js version showed the phone number and email address instead of the button, because Turnstile
+  needs JavaScript. The PHP plan adds that a form answer never needs a session: the page comes back with its messages, not a
+  redirect. Both are squared in Phase 4.
+- **Enquiries** (admins only): status, notes, filter, search, a spreadsheet (CSV) and deleting. Opening an enquiry never
+  changes its status. An enquiry is "new" or "handled"; a CV is "new", "reviewing" or "closed". Notes are never overwritten
+  unseen: when somebody else saved them since the page was opened, both versions are shown. The CSV holds what the filter
+  shows, every page of it, in UK time with a column per question; a cell that starts like a formula gets an apostrophe in
+  front. Deleting takes enquiries and their CVs for good, at most 100 at a time; the log keeps ids and numbers, never names,
+  email addresses, the words of the notes or what was searched for.
+- Nothing is deleted by itself until the client decides how long enquiries and CVs are kept.
+
+### Pictures and files
+
+- **Judged by content, not by name.** Allowed: JPEG, PNG, WebP, GIF, AVIF, SVG, PDF, MP4 and WebM. Moving pictures, HEIC and
+  QuickTime are refused with a message that says what to do. Limits we chose: 25 MB for a picture or PDF, 50 MB for a video.
+- **Pictures are resized once, at upload,** to WebP in the widths 160, 320, 480, 640, 960, 1280, 1920 and 2560, up to their
+  own width. The picture block announces only the widths that exist, so a small logo is not shown as a speck.
+- **Originals go to the private store,** because a photo can hold the place where it was taken. The public versions have no
+  such notes.
+- **SVGs are read and written again** with only safe elements and attributes. One that cannot be read is refused.
+- **An address always gives the same content** (`/media/<id>/<version>/<name>`), so browsers keep files for a year.
+- The same file is stored only once.
+
+### Cookies, search and headers
+
+- Cookie notice with "Accept all" and "Reject all" in the same size and colour, plus settings; a test keeps them alike. Two
+  optional kinds, analytics and functional, off until chosen. One cookie, `cookie_consent`, six months, no identifier. Taking
+  back a choice reloads the page. The notice shows before the first paint and moves nothing. If a required text is empty, or
+  both optional kinds lose their name, the notice is hidden and everything optional stays off.
+- Nothing optional is on the website yet. Whatever comes later, such as statistics or a chat, has to read the consent first.
+- Search at `/search`: works without JavaScript, `noindex`, covers pages, services and policies. Title matches first, then
+  names of vacancies and certificates, then page text. Queries are not stored.
+- Headers: no content sniffing, referrer policy, no framing by other sites, camera, microphone and location off, a content
+  policy for base address, plugins, framing and form targets, HSTS in production. No script policy: cached pages are the same
+  for everyone, so they cannot carry a nonce. The editor's own frame needs same-origin framing to stay allowed. Uploaded
+  drawings and visitors' files keep their own, much stricter content policy.
+
+### Accessibility
+
+- A skip link is the first stop on every page. Footer column headings are h2. Card titles are h2 in a section without a
+  heading.
+- Service-level tables can be scrolled with the keyboard. The contact bar is part of the header.
+
+### Content
+
+- `content/site-content.json` and `content/media.json` were exported from the Payload project's CMS on 15 Dec 2026 and
+  checked against its prepared texts. The format is in `content/README.md`. The renames from prepared names to CMS names are
+  at the top of `docs/content-model.md`.
+- Pages with their own mockup use the mockup copy; the others use the crawled text with British spelling. Sections without
+  source content are left out, not filled from another page.
+- 13 service pages have an introduction we wrote from their own list; they are drafts for the client to approve:
+  artificial-intelligence, branding, branding-and-infographic, consulting-services, custom-software-development,
+  digital-marketing, it-governance-services, it-support-services, microsoft-cloud, mobile-app-development,
+  qa-testing-services, saas-platform, web-design-and-app.
+- Branding and infographics uses the branding service material instead of the duplicated software copy. Cloud computing uses
+  the platform catalogue and cloud summaries instead of the software audit copy.
+- "Progress" is a partner, not a client. Partner logos without a picture show as text pills.
+- The pictures in `assets/editorial` are generated and illustrative (people, workplaces, devices), except the profile cover
+  (page 1 of the company profile PDF) and the office map.
+- The office map uses © OpenStreetMap contributors data (https://www.openstreetmap.org/copyright, ODbL). Keep the
+  attribution.
+- The home video is the first 59.6 seconds of the current site's Welcome.mp4, ending before its non-UK contact slide.
+- The service category names in the contact and quote forms ("IT services", "Web and app services") are in
+  `wording.serviceCategories`, so they can be edited.
+
+### Working rules
+
+- The content import fills an empty database and refuses any other. Emptying a database that holds typed content needs
+  Arwin's OK each time, with a safety copy first.
+- A migration that has run is never changed; migrations only add.
+- Tests have databases of their own, emptied on each run; the test code refuses any other name.
+
+## Superseded (history only, do not build from these)
+
+- **Azure and the Next.js stack:** App Service, PostgreSQL Flexible Server, Blob Storage, Front Door, Node on the server,
+  Next.js, React, `pg`, `next/image`, `next/font`, the proxy, pages and search kept in memory, `pnpm` commands. Replaced by
+  Laravel on cPanel, the page cache, `search_index` and our own commands.
+- **The proposal's hosting and timeline** (Azure, a 2 to 3 day launch). A new quote and timeline replace them.
+- **Our own QR code and code check** (Next.js Phase 1). Filament's app authentication does it here.
+- **The first admin from the command line** (`pnpm person:add`). Here `site:install`, run once by cron, invites the first
+  admin from `INSTALL_ADMIN_EMAIL`; a sole admin's lost phone is reset by `php artisan person:reset-app`, run once by cron.
+- **Everything as a document with undo and Publish, lists and settings included** (Next.js Phase 6), and "a new order of a
+  list waits for Publish". Here vacancies, certificates, logos, their order, files, settings, recipients and redirects change
+  the website when saved, without undo, and History brings an earlier version back (to agree with the client). Pages,
+  services, policies and the menu keep undo and Publish.
+- **Dragging cards without a library** (Next.js). Here SortableJS, with the Move buttons and arrow keys as before.
+- Payload CMS in the proposal, in BRD item ENH-001 and in the Payload project, with everything that followed from it: its
+  collections, globals, blocks, plugins, storage adapters, `pnpm seed` and `payload.config.ts`.
+- The "first user becomes admin" rule, and the Payload project's Editor role that could change redirects and navigation but
+  not settings. Roles here are as in `BUILD-PLAN.md`.
+- The first plan (dbaasltd.co.in, WordPress, cheap VPS), the v2 mockups, the fonts Fira Sans and Roboto, the BRD's price and
+  timeline section.
+- A token-protected `/install` page (first draft of the PHP plan). There is no install page at all.

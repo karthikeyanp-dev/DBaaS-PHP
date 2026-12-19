@@ -148,13 +148,23 @@ Two emails per form: one to the team, one to the visitor. Both as plain text and
 
 All of them are in `.env.example`, with what they do.
 
-| Setting | For |
-| --- | --- |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Email. Without a host nothing is sent. Local: Mailpit, `localhost` and 1026. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turnstile. Both or neither, read when the site runs. Cloudflare publishes test keys for local work. |
-| `CLIENT_IP_HEADER` | The visitor's address behind Cloudflare (`cf-connecting-ip`) or Front Door (`x-azure-clientip`). |
-| `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_MEDIA`, `AZURE_STORAGE_CONTAINER_PRIVATE` | Files on Azure. Empty locally: files are stored on disk. |
-| `LOCAL_FILES_DIR` | The folder for files on disk. Without it and without Azure, uploads stop when `SITE_ENV` is `production`. |
+The PHP column was added on 19 Dec 2026 for `DBaaS-PHP`, whose `.env.example` uses those names; on the host its `.env` is
+`dbaas/data/.env`, outside the document root. Where this page names a setting elsewhere (such as `SMTP_FROM` under
+"Email"), the PHP version uses the setting in this column.
+
+| Setting (Next.js version) | PHP version | For |
+| --- | --- | --- |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME` (`smtp`, or `smtps` for TLS from the start), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` | Email. Without a host nothing is sent. Local: Mailpit, `localhost` and 1026 (PHP version: `mailpit` and 1025 inside Docker, inbox on 8027). |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turnstile. Both or neither, read when the site runs. Cloudflare publishes test keys for local work. |
+| `CLIENT_IP_HEADER` | `CLIENT_IP_HEADER` | The visitor's address behind Cloudflare (`cf-connecting-ip`) or Front Door (`x-azure-clientip`). PHP version: empty means the server's own visitor address; Cloudflare is the only proxy foreseen. |
+| `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_MEDIA`, `AZURE_STORAGE_CONTAINER_PRIVATE` | Not used | Files on Azure. Empty locally: files are stored on disk. PHP version: always on disk, public files in `public_html/media/`, private ones in `dbaas/data/storage/app/private/`. |
+| `LOCAL_FILES_DIR` | Not used | The folder for files on disk. Without it and without Azure, uploads stop when `SITE_ENV` is `production`. PHP version: the folders follow from `dbaas/current.php`. |
+| `SITE_ENV` | `SITE_ENV` | `production` for the live website, open to search engines; anything else (staging) keeps every page out of them. |
+| `NEXT_PUBLIC_SITE_URL` | `APP_URL` | The website's own address, without a slash at the end. |
+| (none) | `APP_KEY`, `APP_ENV`, `APP_DEBUG` | Laravel's own. `APP_KEY` is made on the developer computer; `APP_ENV` is `production` and `APP_DEBUG` false on the host, staging included. |
+| `DATABASE_URL` | `DB_CONNECTION` (`mysql` or `mariadb`), `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The database. On cPanel the host is usually `localhost`, and names carry the account's prefix. |
+| (none) | `BACKUP_DESTINATION`, `BACKUP_HOST`, `BACKUP_PORT`, `BACKUP_USERNAME`, `BACKUP_PASSWORD`, `BACKUP_PATH`, `BACKUP_ARCHIVE_PASSWORD` | The nightly backup, sent off the server and encrypted. The final names follow the destination chosen in the hosting trial. |
+| (none) | `INSTALL_ADMIN_EMAIL` | Only for the one-time install job, which invites the first admin; removed afterwards. |
 
 ## Response headers
 
