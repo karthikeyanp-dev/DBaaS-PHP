@@ -47,13 +47,15 @@
         'numbered' => "flex flex-col gap-18 p-32 {$framed}",
         'horizontal' => "flex flex-wrap gap-20 p-32 {$framed}",
         'plain' => 'flex flex-col gap-12',
-        'dark' => 'flex gap-14 rounded-card border border-deep-line bg-deep-card p-30 '.($isList ? 'flex-row' : 'flex-col'),
+        'dark' => $isList
+            ? 'flex flex-row gap-16 rounded-20 border border-deep-line bg-deep-card p-24'
+            : 'flex flex-col gap-14 rounded-card border border-deep-line bg-deep-card p-30',
         default => "flex flex-col gap-14 p-28 {$framed}",
     };
     $title = match ($variant) {
         'numbered' => 'text-21',
         'horizontal' => 'text-20',
-        'dark' => 'text-20 text-white',
+        'dark' => ($isList ? 'text-lead' : 'text-20').' text-white',
         default => 'text-19'.($dark ? ' text-white' : ''),
     };
     $text = match ($variant) {
@@ -61,9 +63,11 @@
         'dark' => 'text-small text-on-dark-2',
         default => 'text-small'.($dark ? ' text-on-dark' : ''),
     };
-    $chip = $variant === 'dark'
-        ? 'flex size-48 shrink-0 items-center justify-center rounded-chip bg-deep text-lilac'
-        : 'flex size-48 shrink-0 items-center justify-center rounded-chip bg-tint text-brand';
+    $chip = match (true) {
+        $isList => 'flex size-44 shrink-0 items-center justify-center rounded-chip bg-deep-line text-lilac',
+        $variant === 'dark' => 'flex size-48 shrink-0 items-center justify-center rounded-chip bg-deep text-lilac',
+        default => 'flex size-48 shrink-0 items-center justify-center rounded-chip bg-tint text-brand',
+    };
 @endphp
 <section
     {{ EditMarks::section($edit, $section, $section['id'] ?? '', 'cardsGrid') }}
@@ -71,11 +75,12 @@
     @if ($hasHeading) aria-labelledby="{{ $headingId }}" @endif
     @class(['bg-white' => $background === 'white', 'bg-tint' => $background === 'tint', 'bg-deep' => $background === 'deep'])
 >
-    <div @class(['mx-auto max-w-page px-24 py-104 max-640:py-64', 'flex flex-wrap items-start gap-48' => $split])>
+    {{-- Beside the heading, as the mockups: a list of dark cards 520/420 px (About), cards in a grid 360/520 px (Web services). --}}
+    <div @class(['mx-auto max-w-page px-24 py-104 max-640:py-64', 'flex flex-wrap items-start gap-x-56 gap-y-48' => $split])>
         <x-site.section-heading :heading="$section['intro'] ?? []" :path="$path.'.intro'" :edit="$edit" :dark="$dark" :id="$headingId"
-            @class(['mb-48' => ! $split, 'min-w-0 flex-[1_1_340px]' => $split]) />
+            @class(['mb-48' => ! $split, 'min-w-0 flex-[1_1_520px]' => $isList, 'min-w-0 flex-[1_1_360px]' => $split && ! $isList]) />
 
-        <x-cms.items :path="$path.'.cards'" :edit="$edit" @class([$grid, $gap, 'min-w-0 flex-[2_1_560px]' => $split])>
+        <x-cms.items :path="$path.'.cards'" :edit="$edit" @class([$grid, $gap, 'min-w-0 flex-[1_1_420px]' => $isList, 'min-w-0 flex-[1.5_1_520px]' => $split && ! $isList])>
             @foreach ($cards as $item)
                 @php($number = str_pad((string) ($loop->index + 1), 2, '0', STR_PAD_LEFT))
                 <x-cms.item :item="$item" :edit="$edit" @class([$card])>

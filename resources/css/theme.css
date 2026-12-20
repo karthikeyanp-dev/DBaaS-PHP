@@ -72,6 +72,8 @@
     --text-eyebrow--font-weight: 700;
 
     /* The other sizes the mockups use, in pixels. */
+    --text-13: 13px;
+    --text-13--line-height: 1.6;
     --text-14: 14px;
     --text-14--line-height: 1.6;
     --text-16: 16px;
@@ -103,7 +105,9 @@
 
     /* Layout (README, "Layout"). */
     --spacing: 1px;
-    --container-page: 1280px;
+    /* The mockups' containers hold 1280 px of content, with their 24 px sides outside it (they are content-box): every
+       max-w-page box has px-24. */
+    --container-page: calc(1280px + 2 * 24px);
     --container-text: 1040px;
     --container-video: 960px;
     --container-720: 720px;

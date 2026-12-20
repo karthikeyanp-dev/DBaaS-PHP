@@ -170,6 +170,11 @@ it('marks every field of every section for the editor ("everything is editable")
         if ($field instanceof Field && ! $field->applies($section)) {
             continue;
         }
+        // A field of a list item cannot depend on an option of its section, so this one says so in its help instead:
+        // the small label of a step is drawn by the time line only.
+        if ($type === 'processSteps' && ($section['variant'] ?? null) !== 'timeline' && preg_match('/\.steps\.[^.]+\.label$/', $expected)) {
+            continue;
+        }
         if (! str_contains($html, 'data-cms-path="'.$expected.'"')) {
             $missing[] = $expected;
         }
@@ -184,6 +189,41 @@ it('marks every field of every section for the editor ("everything is editable")
     'numbered cards' => ['cardsGrid', ['variant' => 'numbered']],
     'call to action' => ['cta', []],
     'call to action panel' => ['cta', ['variant' => 'panel']],
+    'top of the page with key figures' => ['hero', ['beside' => 'stats', 'stats' => [
+        'title' => 'Service levels', 'items' => [['label' => 'Availability', 'value' => '99.9%']],
+    ]]],
+    'top of the page with certificates' => ['hero', ['beside' => 'badges']],
+    'top of the page with contact cards' => ['hero', ['beside' => 'contactCards', 'contactCards' => [
+        ['kind' => 'email', 'label' => 'Email us'], ['kind' => 'whatsapp', 'label' => 'WhatsApp us', 'sublabel' => 'Start a chat'],
+    ]]],
+    'plain cards' => ['cardsGrid', ['variant' => 'plain']],
+    'dark cards beside the heading' => ['cardsGrid', ['variant' => 'dark', 'splitHeading' => true]],
+    'horizontal cards' => ['cardsGrid', ['variant' => 'horizontal']],
+    'certificates in a row' => ['badgeStrip', []],
+    'certificates as cards' => ['certificationGrid', []],
+    'questions' => ['faq', []],
+    'contact form with steps' => ['form', []],
+    'quote form' => ['form', ['formType' => 'quote', 'beside' => false]],
+    'certificate request form' => ['form', ['formType' => 'certificate-request']],
+    'CV form' => ['form', ['formType' => 'cv']],
+    'picture and text' => ['imageText', []],
+    'jobs' => ['jobBoard', []],
+    'logos' => ['logoGrid', []],
+    'numbered list' => ['numberedList', []],
+    'dark steps' => ['processSteps', []],
+    'time line' => ['processSteps', ['variant' => 'timeline']],
+    'numbered steps' => ['processSteps', ['variant' => 'numbered']],
+    'steps with a panel' => ['processSteps', ['variant' => 'panel']],
+    'long text' => ['richText', []],
+    'service cards' => ['serviceCards', []],
+    'service cards with logos' => ['serviceCards', ['style' => 'logo']],
+    'related services' => ['serviceCards', ['style' => 'related']],
+    'lists of services' => ['serviceLists', []],
+    'two engines' => ['servicePortfolio', []],
+    'tables and checklists' => ['slaTables', []],
+    'key figures' => ['statsCard', []],
+    'trust panels' => ['trustPanels', []],
+    'video' => ['video', []],
 ]);
 
 it('draws one section of the draft for the editor, by "hero" or by id', function () {

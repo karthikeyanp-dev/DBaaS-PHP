@@ -2,6 +2,7 @@
 
 namespace App\Cms;
 
+use App\Models\Certificate;
 use App\Models\Document;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
@@ -146,18 +147,50 @@ final class Draw
         $data = PageData::loadParts(
             [...($part === null ? [] : [$part]), ...SiteParts::parts($contents)],
             $forVisitors,
-            withVacancies: self::has($part[1] ?? [], 'jobBoard'),
+            withVacancies: self::has($part[1] ?? [], 'jobBoard') || self::has($part[1] ?? [], 'form'),
         );
 
         $slug = $document === null ? null : ($forVisitors ? $document->live_slug : ($document->live_slug ?? $document->draft_slug));
         $shared = SiteParts::shared($data, $contents, Document::address($slug));
         $shared['breadcrumb'] = $document === null ? [] : Breadcrumb::of($document, $content, $shared['menu'], $forVisitors);
         $shared['vacancies'] = $data->vacancies();
+        $shared['formSources'] = self::has($part[1] ?? [], 'form') ? self::formSources() : ['services' => [], 'certificates' => []];
         $shared['current'] = Document::address($slug);
 
         View::share('spoken', $shared['spoken']);
 
         return [$data, $shared];
+    }
+
+    /**
+     * What the choices of a form are made of (App\Cms\FormFields): the names of the published services, in the order
+     * they were made, and the live certificates, in their own order.
+     *
+     * @return array{services: list<array{title: string}>, certificates: list<array{title: string, subtitle: string|null, kind: string|null}>}
+     */
+    private static function formSources(): array
+    {
+        $services = [];
+        foreach (Document::query()->live()->where('kind', 'service')->orderBy('created_at')->orderBy('id')->get(['id', 'published']) as $service) {
+            $title = $service->published['title'] ?? null;
+            if (is_string($title) && trim($title) !== '') {
+                $services[] = ['title' => trim($title)];
+            }
+        }
+
+        $certificates = [];
+        foreach (Certificate::query()->shown()->get() as $certificate) {
+            $content = $certificate->content();
+            if (is_string($content['title'] ?? null) && trim($content['title']) !== '') {
+                $certificates[] = [
+                    'title' => trim($content['title']),
+                    'subtitle' => is_string($content['subtitle'] ?? null) ? $content['subtitle'] : null,
+                    'kind' => is_string($content['kind'] ?? null) ? $content['kind'] : null,
+                ];
+            }
+        }
+
+        return ['services' => $services, 'certificates' => $certificates];
     }
 
     /**

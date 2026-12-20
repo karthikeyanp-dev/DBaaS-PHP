@@ -166,11 +166,12 @@ it('has the layout of the README', function () {
     $tokens = themeTokens();
     $readme = designReadme();
 
-    preg_match('/Container max (\d+) px/', $readme, $container);
+    preg_match('/Container max (\d+) px with (\d+) px side padding/', $readme, $container);
     preg_match('/Radii: (\d+) px large panels and forms, (\d+) px cards, (\d+) px logo tiles, (\d+) px icon chips/', $readme, $radii);
     preg_match('/Shadow \(stats card only\): `0 (\d+)px (\d+)px (-\d+)px rgba\((\d+), (\d+), (\d+), ([\d.]+)\)`/', $readme, $shadow);
 
-    expect($tokens['container-page'])->toBe("{$container[1]}px")
+    // The README's width is the content's, as in the mockups, so the sides come on top of it.
+    expect($tokens['container-page'])->toBe("calc({$container[1]}px + 2 * {$container[2]}px)")
         ->and($tokens['radius-panel'])->toBe("{$radii[1]}px")
         ->and($tokens['radius-card'])->toBe("{$radii[2]}px")
         ->and($tokens['radius-tile'])->toBe("{$radii[3]}px")

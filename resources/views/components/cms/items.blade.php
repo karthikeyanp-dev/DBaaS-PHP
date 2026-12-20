@@ -10,5 +10,5 @@
     </x-cms.items>
 --}}
 @props(['path', 'edit' => null, 'as' => 'div'])
-@php($tag = in_array($as, ['div', 'ul', 'ol'], true) ? $as : 'div')
+@php($tag = in_array($as, ['div', 'ul', 'ol', 'dl', 'tbody'], true) ? $as : 'div')
 <{{ $tag }} {{ \App\Cms\EditMarks::list($edit, $path) }} {{ $attributes }}>{{ $slot }}</{{ $tag }}>

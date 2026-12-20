@@ -5,6 +5,8 @@ use App\Cms\Ids;
 use App\Cms\PageCache;
 use App\Cms\Sections;
 use App\Media\MediaLibrary;
+use App\Models\Vacancy;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\MediaFiles;
@@ -192,11 +194,40 @@ it('gives an unknown address the finished page with status 404, never cached, wi
 
 it('never keeps a page with a job board in the cache, and leaves out the roles that have closed', function () {
     Pages::make(live: true);
+    Pages::siteParts();
+    Pages::document('wording', [
+        'jobs' => ['openRolesOne' => '{count} open role', 'openRolesMany' => '{count} open roles', 'apply' => 'Apply now'],
+        'forms' => ['cv' => ['fullName' => 'Full name', 'email' => 'Email', 'role' => 'Role', 'roleAny' => 'No specific role', 'cv' => 'CV']],
+    ]);
     $content = Pages::content();
-    $content['sections'][] = Sections::get('jobBoard')->create(['intro' => ['heading' => 'Open roles']]);
+    $content['sections'][] = Sections::get('jobBoard')->create(['intro' => ['heading' => 'Open roles'], 'applyAnchor' => 'apply']);
+    $content['sections'][] = Sections::get('form')->create(['formType' => 'cv', 'title' => 'Send us your CV', 'anchor' => 'apply']);
     Pages::make('careers', live: true, content: $content);
 
-    $this->get('/careers')->assertOk();
+    foreach (['bid-writer' => ['Bid Writer', '2026-12-20'], 'designer' => ['Graphic Designer', null]] as $key => [$title, $closing]) {
+        $vacancy = new Vacancy(['key' => $key, 'status' => 'open']);
+        $vacancy->fillContent(['title' => $title, 'department' => 'operations', 'summary' => 'What the role is.']);
+        $vacancy->closing_date = $closing;
+        $vacancy->save();
+    }
+
+    // The last second of its closing day in London: the role is on the board and can be chosen on the CV form.
+    Carbon::setTestNow(Carbon::parse('2026-12-20 23:59:59', 'Europe/London'));
+    $this->get('/careers')->assertOk()
+        ->assertSee('Bid Writer')
+        ->assertSee('2 open roles')
+        ->assertSee('<option value="bid-writer">Bid Writer</option>', false)
+        ->assertSee('href="?role=bid-writer#apply" data-choose-role="bid-writer"', false)
+        ->assertSee('Graphic Designer');
+
+    // A second later it is the 21st there, and the role has closed.
+    Carbon::setTestNow(Carbon::parse('2026-12-21 00:00:00', 'Europe/London'));
+    $this->get('/careers')->assertOk()
+        ->assertDontSee('Bid Writer')
+        ->assertDontSee('bid-writer', false)
+        ->assertSee('1 open role')
+        ->assertSee('Graphic Designer');
+
     $this->get('/');
 
     expect(is_file(PageCache::root().'/pages/careers.html'))->toBeFalse()
