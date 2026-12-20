@@ -31,10 +31,10 @@ import are the ones that matter now).
 - `npm run check` passes: Pint, Larastan level 8, the Pest tests on MariaDB 10.11 and again on MySQL 8.4, the TypeScript
   check and the Vite build. `npm run test:e2e` passes in Chromium on the browser-test site, including every address and
   every width from 320 to 1920 px on all 42 pages.
-- **The local site on 8400 still holds the Phase 2 proof content** (rebuilt on 20 Dec 2026 with `cms:proof-content`, which
-  `content:import` replaced). To see the whole website there it must be emptied and imported: **ask me first**, because it
-  empties a database that may hold typed content. The browser-test site on 8401 holds the full import after every
-  `npm run test:e2e`: look at the website there (http://localhost:8401).
+- **The local site on 8400 holds the full prepared content** (rebuilt on 20 Dec 2026 with my go-ahead: `migrate:fresh`,
+  `db:seed`, the media, private-store and page-cache folders emptied, then `content:import`). The local admin sets up an
+  authenticator app again at the first sign-in. Rebuilding it again still needs my yes. The browser-test site on 8401 is
+  rebuilt by every `npm run test:e2e`.
 - The decisions of Phases 2 and 3 are in `docs/decisions.md` under "20 Dec 2026: Phase 2, proof of the editor" and
   "20 Dec 2026: Phase 3, the whole website".
 
