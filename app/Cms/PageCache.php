@@ -5,6 +5,7 @@ namespace App\Cms;
 use App\Models\Document;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
+use Throwable;
 
 /**
  * Finished pages as files that Apache serves without starting PHP (BUILD-PLAN.md, architecture 5). The first visit after
@@ -78,30 +79,40 @@ final class PageCache
             return false;
         }
 
-        self::prepare();
-        File::ensureDirectoryExists(dirname($file));
+        // A page that cannot be kept is still served: storing never stops a visitor's page.
+        try {
+            self::prepare();
+            File::ensureDirectoryExists(dirname($file));
+        } catch (Throwable $problem) {
+            report($problem);
+
+            return false;
+        }
+
         $temporary = dirname($file).'/.writing-'.bin2hex(random_bytes(8));
-        if (file_put_contents($temporary, $html) !== strlen($html)) {
+        if (@file_put_contents($temporary, $html) !== strlen($html)) {
             @unlink($temporary);
 
             return false;
         }
 
-        return self::locked(function () use ($temporary, $file, $generation): bool {
-            if (self::generation() !== $generation) {
-                @unlink($temporary);
+        try {
+            return self::locked(function () use ($temporary, $file, $generation): bool {
+                if (self::generation() !== $generation || ! @rename($temporary, $file)) {
+                    @unlink($temporary);
 
-                return false;
-            }
+                    return false;
+                }
 
-            if (! rename($temporary, $file)) {
-                @unlink($temporary);
+                return true;
+            });
+        } catch (RuntimeException $problem) {
+            // Emptying, which must never fail quietly, throws instead.
+            @unlink($temporary);
+            report($problem);
 
-                return false;
-            }
-
-            return true;
-        });
+            return false;
+        }
     }
 
     /** Deletes every cached page, so the next visit to each draws it afresh. GoLive calls this after every change. */
@@ -115,8 +126,9 @@ final class PageCache
             file_put_contents($temporary, (string) (self::generation() + 1));
             rename($temporary, $state.'/generation');
 
-            foreach (File::glob(self::root().'/home.html') as $page) {
-                @unlink($page);
+            // A render still writing one of the temporary files can no longer move it into place anyway.
+            foreach ([...File::glob(self::root().'/home.html'), ...File::glob(self::root().'/.writing-*')] as $file) {
+                @unlink($file);
             }
             File::deleteDirectory(self::root().'/pages');
         });
@@ -149,7 +161,7 @@ final class PageCache
      */
     private static function locked(callable $work): mixed
     {
-        $lock = fopen(self::stateFolder().'/lock', 'c');
+        $lock = @fopen(self::stateFolder().'/lock', 'c');
         if ($lock === false || ! flock($lock, LOCK_EX)) {
             throw new RuntimeException('The page cache could not be locked.');
         }

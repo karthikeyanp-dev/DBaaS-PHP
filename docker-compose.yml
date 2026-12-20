@@ -1,5 +1,6 @@
 # Local work, laid out like the cPanel host (BUILD-PLAN.md, "Folders on the cPanel host"). See docker/php/entrypoint.sh.
-# Start: docker compose up -d --wait     Site: http://localhost:8400     Mail: http://localhost:8027
+# Start: docker compose up -d --wait     Site: http://localhost:8400     Browser tests: http://localhost:8401
+# Mail: http://localhost:8027
 # Ports differ from DBaaS-Site (3300, 5433, 1026, 8026), so both projects can run at once.
 name: dbaas-php
 
@@ -33,6 +34,36 @@ services:
         condition: service_started
     healthcheck:
       test: ['CMD-SHELL', 'test -f /home/dbaas/dbaas/releases/dev/vendor/autoload.php && test -f /home/dbaas/dbaas/data/.env']
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  # The browser-test site (npm run test:e2e): the same image and release on http://localhost:8401, with a database,
+  # data folder, media and page cache of its own, so tests never touch the local site. Playwright empties it first
+  # (php artisan e2e:reset, which refuses any database whose name does not end in _e2e).
+  app-e2e:
+    image: dbaas-php/app:8.3
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8401:80'
+    environment:
+      DB_DATABASE: dbaas_e2e
+      APP_URL: http://localhost:8401
+    volumes:
+      - .:/home/dbaas/dbaas/releases/dev
+      - ./public:/home/dbaas/public_html
+      - ./docker/current.php:/home/dbaas/dbaas/current.php:ro
+      - ./deploy/artisan:/home/dbaas/dbaas/artisan:ro
+      - ./.local/data-e2e:/home/dbaas/dbaas/data
+      - media-e2e:/home/dbaas/public_html/media
+      - page-cache-e2e:/home/dbaas/public_html/page-cache
+      - composer-cache:/tmp/composer-cache
+    depends_on:
+      # The app service installs vendor/ first; both use the same release folder.
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /home/dbaas/dbaas/data/.env']
       interval: 5s
       timeout: 5s
       retries: 120
@@ -90,6 +121,8 @@ services:
 volumes:
   media:
   page-cache:
+  media-e2e:
+  page-cache-e2e:
   composer-cache:
   mariadb-data:
   mysql-data:

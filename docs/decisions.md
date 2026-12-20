@@ -282,6 +282,27 @@ in those projects' `docs/decisions.md`.
 - **"No" and empty count as nothing.** A yes-or-no that is "no" and a text that is empty are stored by leaving them out,
   so `from` matches whether the editor saw nothing or an empty value.
 
+### Page cache (Phase 2)
+
+- **A page that cannot be kept in the cache is still served.** If the cache folder cannot be written (a full disk, a wrong
+  owner), the visitor gets the page drawn by PHP and the problem goes to the log. Emptying the cache after a publish never
+  fails quietly: it throws, so the person publishing is told.
+- **Emptying the cache also deletes half-written cache files** (`.writing-*`). A render that was writing one could no
+  longer move it into place after the emptying anyway.
+
+### Proof content and browser tests (Phase 2)
+
+- **`php artisan cms:proof-content` fills an empty local site** with the home page of `content/site-content.json` (its
+  top, the "Core operational principles" cards and the call to action, with the cover picture and the welcome video in
+  Pictures & files) and with the Contact and Get a quote pages (name, address and top only), so the buttons go somewhere.
+  It publishes through `GoLive` with no person and the reason "import". Like the import it grows into in Phase 3, it fills
+  empty content tables only, and it refuses to run anywhere but the developer computer.
+- **Browser tests run on a site of their own:** `app-e2e` on **http://localhost:8401**, the same image and release folder
+  as the local site, with the `dbaas_e2e` database, `.local/data-e2e` as its data folder, and media and page cache on
+  Docker volumes of its own. Before every run Playwright empties it with `php artisan e2e:reset` (run as `www-data`, the
+  user Apache runs as), which refuses any database whose name does not end in `_e2e`, then adds the local people and the
+  proof content. The local site on 8400 and its database are never touched by tests.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

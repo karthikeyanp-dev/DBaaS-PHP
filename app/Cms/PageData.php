@@ -79,6 +79,10 @@ final class PageData
         });
 
         $media = $files === [] ? [] : Media::query()->with('current')->whereKey(array_unique($files))->get()->keyBy('id')->all();
+        foreach ($media as $file) {
+            // A version asks its file what kind it is; it already has it.
+            $file->current?->setRelation('media', $file);
+        }
 
         $addresses = [];
         if ($documents !== []) {

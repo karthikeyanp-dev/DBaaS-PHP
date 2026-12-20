@@ -3,10 +3,11 @@ import { expect, test } from '@playwright/test';
 // Phase 1: both fonts come from our own server, are preloaded, and the fallback takes the same room as the font.
 // The Phase 0 check page (/host-check) carries the preload until the real layout arrives in Phase 3.
 
-test('the fonts are self-hosted and preloaded', async ({ page }) => {
+test('the fonts are self-hosted and preloaded', async ({ page, baseURL }) => {
+    const origin = new URL(baseURL ?? '').origin;
     const outside: string[] = [];
     page.on('request', (request) => {
-        if (!request.url().startsWith('http://localhost:8400/')) outside.push(request.url());
+        if (new URL(request.url()).origin !== origin) outside.push(request.url());
     });
 
     await page.goto('/host-check');
@@ -15,7 +16,8 @@ test('the fonts are self-hosted and preloaded', async ({ page }) => {
     const preloads = page.locator('link[rel="preload"][as="font"]');
     await expect(preloads).toHaveCount(2);
     for (const href of await preloads.evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href))) {
-        expect(href).toMatch(/^http:\/\/localhost:8400\/build\/assets\/(plus-jakarta-sans|inter)-latin-[\w-]+\.woff2$/);
+        expect(href.startsWith(`${origin}/build/assets/`)).toBe(true);
+        expect(href).toMatch(/\/(plus-jakarta-sans|inter)-latin-[\w-]+\.woff2$/);
         const response = await page.request.get(href);
         expect(response.status()).toBe(200);
     }

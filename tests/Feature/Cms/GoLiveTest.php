@@ -166,3 +166,14 @@ it('leaves a 301 at the old address when the address changes, and takes it back 
     expect(DB::table('redirects')->where('from_slug', 'about-us')->exists())->toBeFalse()
         ->and(DB::table('redirects')->where('from_slug', 'about')->value('document_id'))->toBe($page->id);
 });
+
+it('still serves the page when the cache cannot be written', function () {
+    Pages::make(live: true);
+    // A file where the cache folder should be: nothing can be stored there.
+    $blocked = dirname(PageCache::root()).'/blocked';
+    @mkdir(dirname($blocked), 0755, true);
+    file_put_contents($blocked, '');
+    config(['page-cache.root' => $blocked]);
+
+    $this->get('/')->assertOk()->assertSee('Tech powerhouse.');
+});

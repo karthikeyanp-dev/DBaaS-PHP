@@ -62,14 +62,15 @@ docker compose exec app php artisan migrate           # artisan of the release, 
 docker compose exec app composer check                # Pint, Larastan, Pest on MariaDB, Pest on MySQL
 npm run build                                         # TypeScript check and Vite build
 npm run check                                         # both of the above: run it before saying a step is done
-npm run test:e2e                                      # Playwright against http://localhost:8400
+npm run test:e2e                                      # empty the browser-test site, then Playwright against it
 npm run services:down
 ```
 
-- Site http://localhost:8400, Mailpit inbox http://localhost:8027, MariaDB on 3407, MySQL on 3408 (user and password
-  `dbaas`). Ports differ from DBaaS-Site, so both projects can run at once.
+- Site http://localhost:8400, browser-test site http://localhost:8401 (emptied by every `npm run test:e2e`), Mailpit inbox
+  http://localhost:8027, MariaDB on 3407, MySQL on 3408 (user and password `dbaas`). Ports differ from DBaaS-Site, so both
+  projects can run at once.
 - The first start installs `vendor/` and writes `.local/data/.env` with a new key (`docker/php/entrypoint.sh`).
-- Databases: `dbaas` (the site), `dbaas_test` (Pest), `dbaas_e2e` (browser tests, later), `dbaas_trial` and
+- Databases: `dbaas` (the site), `dbaas_test` (Pest), `dbaas_e2e` (the browser-test site), `dbaas_trial` and
   `dbaas_trial_restore` (the hosting trial). The test code refuses a database whose name does not end in `_test`.
 - In Git Bash, put `MSYS_NO_PATHCONV=1` in front of `docker compose exec` when an argument is a container path such as
   `/home/dbaas/...`, or it is turned into a Windows path.

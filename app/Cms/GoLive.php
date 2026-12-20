@@ -44,15 +44,17 @@ final class GoLive
      * Publishes drafts as the Publish window showed them.
      *
      * @param  array<string, int>  $versions  document id => the draft version that was shown
+     * @param  User|null  $by  null for the import
+     * @param  string  $reason  publish, or import for prepared content
      * @return array{published: bool, stale?: list<string>, problems?: array<string, list<array{path: string, message: string}>>, documents?: array<string, array{version: int, isPublished: true}>, milliseconds: int}
      */
-    public function publish(array $versions, User $by): array
+    public function publish(array $versions, ?User $by, string $reason = 'publish'): array
     {
         $started = hrtime(true);
         $milliseconds = fn (): int => (int) round((hrtime(true) - $started) / 1_000_000);
 
         try {
-            $documents = $this->run(function () use ($versions, $by): array {
+            $documents = $this->run(function () use ($versions, $by, $reason): array {
                 $documents = Document::query()->whereKey(array_keys($versions))->whereNull('deleted_at')
                     ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
@@ -77,7 +79,7 @@ final class GoLive
 
                 $published = [];
                 foreach ($documents as $document) {
-                    $this->publishOne($document, $by);
+                    $this->publishOne($document, $by, $reason);
                     $published[$document->id] = ['version' => $document->draft_version, 'isPublished' => true];
                 }
 
@@ -91,7 +93,7 @@ final class GoLive
         return ['published' => true, 'documents' => $documents, 'milliseconds' => $milliseconds()];
     }
 
-    private function publishOne(Document $document, User $by): void
+    private function publishOne(Document $document, ?User $by, string $reason): void
     {
         $before = $document->live_slug;
         $after = $document->draft_slug;
@@ -100,7 +102,7 @@ final class GoLive
             // The old address answers with one 301 to the page, wherever it goes later; never a chain.
             DB::table('redirects')->updateOrInsert(
                 ['from_slug' => $before],
-                ['document_id' => $document->id, 'target' => null, 'reason' => 'address', 'created_by' => $by->id, 'created_at' => now(), 'updated_at' => now()],
+                ['document_id' => $document->id, 'target' => null, 'reason' => 'address', 'created_by' => $by?->id, 'created_at' => now(), 'updated_at' => now()],
             );
         }
         if ($after !== null) {
@@ -111,19 +113,19 @@ final class GoLive
         $document->live_slug = $after;
         $document->published = $document->draft;
         $document->published_version = $document->draft_version;
-        $document->published_by = $by->id;
+        $document->published_by = $by?->id;
         $document->published_at = now();
         $document->save();
 
         DB::table('revisions')->insert([
             'document_id' => $document->id,
             'kind' => $document->kind,
-            'reason' => 'publish',
+            'reason' => $reason,
             'slug' => $after,
             'title' => $document->title(),
             'content' => JsonContent::encode($document->draft),
             'draft_version' => $document->draft_version,
-            'created_by' => $by->id,
+            'created_by' => $by?->id,
             'created_at' => now(),
         ]);
     }
