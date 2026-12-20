@@ -18,7 +18,9 @@ Phase 2. Arwin confirms or changes them.
   *Arwin · 21 Dec 2026 (now).*
 - [ ] **Permission for the hosting trial** on their account (`deploy/trial/README.md`), and a cPanel login or someone who can
   upload the files and add the cron jobs. A test cPanel account first, if access takes time (provisional evidence only).
-  *Arwin, with the client · 21 Dec 2026. Phase 2 cannot start before the trial has passed (4 Jan 2027).*
+  *Arwin, with the client · 21 Dec 2026. Phase 2 was built on the developer computer ahead of the trial (Arwin, 20 Dec
+  2026); it is not done, and Phase 3 does not start, until the trial has passed and Phase 2 has been tried there (4 Jan
+  2027).*
 - [ ] **From the host,** for the trial: PHP versions in MultiPHP; GD with WebP; the MySQL or MariaDB version, and written patch
   cover if it is past its end of life (MySQL 8.0 since April 2026, MariaDB 10.6 from July 2026); how often cron may run;
   whether cron's PHP may use `proc_open` and has `mysqldump`; whether outside SMTP servers can be reached ("SMTP
@@ -49,6 +51,10 @@ Phase 2. Arwin confirms or changes them.
   rules of `media/.htaccess` on its Apache or LiteSpeed (cache, `nosniff`, no listings, no scripts) and upload a 50 MB
   video through the real screen. Also whether its GD reads AVIF (without it AVIF uploads are refused with a message).
   *Developer, with the trial's access · 4 Jan 2027.*
+- [ ] **Phase 2 on the host:** run the tests there; publish from the editor and measure the time until a visitor sees the
+  change; check that the page cache's `.htaccess` rules serve finished pages on its Apache or LiteSpeed (and refuse
+  `/page-cache/` itself); and see whether autosave feels quick on shared hosting. On the developer computer a publish takes
+  about 0.2 seconds and a cached page about 5 milliseconds. *Developer, with the trial's access · 4 Jan 2027.*
 - [ ] **Which PHP version the website will run on the host** (8.3 or 8.4). `composer.json` pins 8.3.0 until we know, and the
   Docker image follows it. *Developer, from the trial · 4 Jan 2027.*
 - [ ] **The host's exact database version,** if it is neither MySQL 8.4 nor MariaDB 10.11: the tests then also run on it
@@ -65,7 +71,14 @@ Phase 2. Arwin confirms or changes them.
 - [ ] **Firefox, WebKit and the iPhone project for Playwright.** Only Chromium is on this computer; the others need a download
   (`npx playwright install firefox webkit`, a few hundred MB). *Arwin · 11 Jan 2027, before Phase 3.*
 - [ ] **Is the editor easy enough?** Phase 2 is done when Arwin, and ideally someone from the client, try it on the host and
-  say it is easy. Who from the client can try it? *Arwin · 8 Jan 2027, end of Phase 2.*
+  say it is easy. Who from the client can try it? Until the host is ready it can be tried on the developer computer at
+  http://localhost:8400/admin/editor once the local database is rebuilt (`docs/next-session-prompt.md`): the home page, its
+  cards and call to action; Contact and Get a quote have their top only. *Arwin · 8 Jan 2027, end of Phase 2.*
+- [ ] **The editor's words so far:** "Saved. Not live yet." and "Saved. Everything is live." beside the page's name;
+  "Publish this page", "Publish now", "Not now"; "Somebody else changed this at the same time" with "Yours", "Theirs, saved
+  already", "Keep theirs" and "Use mine"; "Choose a picture", "Add a picture from your computer"; "Move card 2 of 4",
+  "Move card 2 one place earlier"; "See it live"; "Visitors see the changes now. Publishing took 0.2 seconds." Ours; change
+  any of them. *Arwin · 8 Jan 2027, end of Phase 2.*
 - [ ] **The words of the editor's windows** (Page settings, Add a section, the gallery's descriptions, Main menu, History, the
   bin, the publish checks). Trying them is the best check; the descriptions in the gallery are ours.
   *Arwin, with the client · 11 Feb 2027, staff trial (Phase 7b).*

@@ -72,6 +72,15 @@ export class Saver {
         this.schedule();
     }
 
+    /** Takes what is waiting to be sent for one field out of the queue: a question about that field decides it. */
+    take(path: Operation['path']): Operation[] {
+        const key = path.join('.');
+        const taken = this.waiting.filter((operation) => operation.type === 'set' && operation.path.join('.') === key);
+        this.waiting = this.waiting.filter((operation) => !taken.includes(operation));
+
+        return taken;
+    }
+
     /** Sends what is waiting now, without the quiet time. */
     now(): void {
         window.clearTimeout(this.timer);

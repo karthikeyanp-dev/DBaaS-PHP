@@ -303,6 +303,46 @@ in those projects' `docs/decisions.md`.
   user Apache runs as), which refuses any database whose name does not end in `_e2e`, then adds the local people and the
   proof content. The local site on 8400 and its database are never touched by tests.
 
+### The editor (Phase 2)
+
+- **The editor lives at `/admin/editor?page=<address>`** (the home page is `home`; the address is matched in exact case),
+  in the `admin` group. Its page in the frame is `/admin/editor/canvas?doc=<id>`, drawn from the draft by the website's
+  own templates, never cached (`no-store, private`). It talks to the server through JSON addresses in the same group:
+  `save`, `publish`, `changes` (for the Publish window), `pictures` and `upload`. Signed out, they answer 401; signed in
+  without a finished code step, 403; the editor then says so instead of losing anything.
+- **Opening, changing and publishing a page is for every signed-in person who is not switched off**
+  (`App\Policies\DocumentPolicy`), editors and admins alike, as the BRD's roles say. The check runs on the server in
+  every address.
+- **Three stylesheets share one set of tokens:** `resources/css/theme.css` holds the `@theme` block, and `site.css` (the
+  website), `editor.css` (the editor around the frame) and `canvas.css` (the editor's marks inside the frame) import it.
+  The canvas's script and stylesheet are added only when `$edit` is set, so visitors still get `site.css` and `site.ts`
+  alone. The token test reads every stylesheet for one-off colours.
+- **A list says what one of its items is called** (`ListField::one()`: "Card", "Button", "Figure", "Contact card"). The
+  editor uses it in its buttons ("Move card 2 of 4", "Move card 2 one place earlier") and the Publish window in its lines.
+- **The Publish window says what changed in the words of the definitions,** with a section named by its heading
+  (`App\Cms\Changes`): "Top of the page › Main heading", "Cards “Core operational principles” › Card 2 › Title",
+  "… › Cards: in a new order", "A new page: nothing of it is live yet." A list item of one field is named by the item
+  alone ("Top of the page › Button 1"). What still stops publishing is listed under it, with "Show me".
+- **One question per field when two people change the same words.** If the person typed on after the save that clashed,
+  the question shows their last words, and nothing more is sent for that field until they answer: "Use mine" sends their
+  words over the other person's, "Keep theirs" drops them. Escape does not close the question.
+- **Cards and buttons move three ways:** dragging the Move handle (SortableJS, Escape puts the item back), the arrow keys
+  on the Move handle, and the two arrow buttons on the item's bar. The focus stays on the item that moved and a screen
+  reader hears "Card moved to place 3."
+- **Words are typed as plain text** (`contenteditable="plaintext-only"`): pasting keeps the words only, Enter is ignored
+  in a one-line field, and a field's limit stops typing and pasting at its length. Links in the frame lead nowhere: a
+  press on one puts the cursor in its words.
+- **Undo and Redo** (buttons, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, in the frame too) take back one change at a time; typing in
+  one field for up to two seconds is one change. When everything is undone the page says "Saved. Everything is live."
+  because the draft is what visitors see again.
+- **A picture is changed from Pictures & files or from the computer,** in a window of its own; an upload must be a
+  picture (JPEG, PNG, WebP, AVIF or GIF) and is chosen as soon as it is stored. Changing the video itself waits for the
+  link and file windows of Phase 5.
+- **The editor needs a screen at least 1000 px wide;** on a narrower one it says so. The frame can be shown at computer,
+  tablet and phone widths.
+- **Browser tests of the editor publish only the Contact page,** so the visitor tests of the home page never see their
+  changes, and run one after another with two minutes each, because signing in is slow on the Docker stack.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

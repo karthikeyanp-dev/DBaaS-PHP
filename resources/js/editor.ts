@@ -143,11 +143,21 @@ function editor() {
         if (clash) refs.clash.showModal();
     }
 
-    function conflict({ operation, problem }: Conflict): void {
+    function conflict({ operation, problem }: Conflict, later: Operation | undefined): void {
         const path = operation.path;
         const label = labelOf(boot, content, path);
         if (problem.reason === 'changed' && operation.type === 'set') {
-            clashes.push({ kind: 'changed', label, mine: asWords(operation.value), theirs: asWords(problem.current ?? null), message: '', operation, current: problem.current ?? null });
+            // One question per field, with the last words typed in it: words typed after this save, and a question
+            // about the same field still open, are folded into it.
+            const mine: Operation = later?.type === 'set' ? { ...operation, value: later.value } : operation;
+            const current = problem.current ?? null;
+            const key = path.join('.');
+            const asked = [ui.clash, ...clashes].find((each) => each?.kind === 'changed' && each.operation?.path.join('.') === key);
+            if (asked) {
+                Object.assign(asked, { mine: asWords(mine.type === 'set' ? mine.value : null), theirs: asWords(current), operation: mine, current });
+                return;
+            }
+            clashes.push({ kind: 'changed', label, mine: asWords(mine.type === 'set' ? mine.value : null), theirs: asWords(current), message: '', operation: mine, current });
         } else {
             const message =
                 problem.reason === 'gone'
@@ -161,6 +171,15 @@ function editor() {
 
     function answered(answer: SaveAnswer): void {
         ui.isPublished = answer.isPublished;
+
+        // What is still waiting to be sent for a field in question waits for the answer to the question instead.
+        const later = new Map<string, Operation>();
+        for (const { operation, problem } of answer.conflicts) {
+            if (problem.reason !== 'changed' || operation.type !== 'set') continue;
+            const taken = saver.take(operation.path);
+            const last = taken[taken.length - 1];
+            if (last) later.set(operation.path.join('.'), last);
+        }
 
         if (answer.latest) {
             // Somebody else saved in between, or a change was not kept: the server's copy, with what is not sent yet on top.
@@ -185,7 +204,7 @@ function editor() {
             if (operation.type === 'set' && textual(operation.path)) show(operation);
         });
 
-        answer.conflicts.forEach(conflict);
+        answer.conflicts.forEach((each) => conflict(each, later.get(each.operation.path.join('.'))));
         if (!ui.clash) nextClash();
     }
 
