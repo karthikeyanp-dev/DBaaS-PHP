@@ -1,9 +1,9 @@
 {{--
-    The top of a page (App\Cms\Hero), as mockup 01-Home (dark) and 02-About (tint) draw it. Its heading is the page's
-    only h1. Beside the heading: nothing, a picture, or a video behind its cover picture. The key figures, certificates
-    and contact cards come in Phase 3.
+    The top of a page (App\Cms\Hero), as mockup 01-Home (dark) and 02-About (tint) draw it, with the breadcrumb of the
+    page above it (mockup 05-Service-Detail). Its heading is the page's only h1. Beside the heading: nothing, a picture,
+    or a video behind its cover picture. The key figures, certificates and contact cards come in Phase 3.
 
-    $section: the hero as App\Cms\PageData gives it. $path: "hero". $edit: null for visitors.
+    $section: the hero as App\Cms\PageData gives it. $path: "hero". $shared: see App\Cms\Draw. $edit: null for visitors.
 --}}
 @use('App\Cms\EditMarks')
 @php
@@ -16,6 +16,7 @@
 @endphp
 <section {{ EditMarks::section($edit, $section, 'hero', 'hero') }} aria-labelledby="page-heading" @class(['bg-deep' => $dark, 'bg-tint' => ! $dark])>
     <div @class(['mx-auto max-w-page px-24 max-640:py-64', 'pt-96 pb-64' => $dark, 'pt-64 pb-88' => ! $dark])>
+        <x-site.breadcrumb :shared="$shared ?? []" :dark="$dark" />
         <div class="flex flex-wrap items-center gap-56">
             <div @class(['min-w-0', 'flex-[1_1_520px]' => $dark, 'flex-[1_1_540px]' => ! $dark])>
                 @if ($hasEyebrow && $dark)

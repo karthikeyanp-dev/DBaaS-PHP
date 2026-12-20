@@ -1,5 +1,6 @@
 <?php
 
+use App\Cms\Draw;
 use App\Http\Middleware\EndStaleSessions;
 use App\Http\Middleware\RequireFinishedCode;
 use App\Support\HostLayout;
@@ -10,8 +11,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -46,6 +49,21 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // An address of the website that is not there gets the finished "Page not found" page, with the header and
+        // footer, from what is published; never kept in the page cache. Admin addresses keep Laravel's own page.
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?Response {
+            if ($request->expectsJson() || $request->is('admin', 'admin/*', 'livewire/*', 'livewire-*', 'filament/*')) {
+                return null;
+            }
+            try {
+                return response(Draw::notFound(), 404)->header('Content-Type', 'text/html; charset=UTF-8');
+            } catch (Throwable $failed) {
+                report($failed);
+
+                return null;
+            }
+        });
     })->create();
 
 // On the host (and in Docker), storage, .env and the document root live outside the release.

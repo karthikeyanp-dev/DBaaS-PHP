@@ -27,6 +27,16 @@ class ChoiceField extends Field
         return array_map(strval(...), array_keys($this->options));
     }
 
+    /**
+     * The name of each choice, by its value.
+     *
+     * @return array<string, string>
+     */
+    public function names(): array
+    {
+        return $this->options;
+    }
+
     public function kind(): string
     {
         return 'choice';

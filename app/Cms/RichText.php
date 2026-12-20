@@ -3,6 +3,7 @@
 namespace App\Cms;
 
 use App\Cms\Fields\LinkField;
+use Closure;
 
 /**
  * Long text is stored as a small tree of our own, never as HTML (docs/decisions.md, "Editing"). Only what is listed
@@ -19,6 +20,28 @@ use App\Cms\Fields\LinkField;
  */
 final class RichText
 {
+    /**
+     * Calls $visit with the target of every link in the tree, such as ['document' => id] or 'https://…'.
+     *
+     * @param  Closure(mixed): void  $visit
+     */
+    public static function eachLink(mixed $blocks, Closure $visit): void
+    {
+        foreach (is_array($blocks) ? $blocks : [] as $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+            $contents = ($block['type'] ?? null) === 'list' ? (is_array($block['items'] ?? null) ? $block['items'] : []) : [$block['content'] ?? []];
+            foreach ($contents as $content) {
+                foreach (is_array($content) ? $content : [] as $inline) {
+                    if (is_array($inline) && array_key_exists('link', $inline)) {
+                        $visit($inline['link']);
+                    }
+                }
+            }
+        }
+    }
+
     /** @return list<string> what is wrong with the tree, empty when it can be stored */
     public static function problems(mixed $value): array
     {

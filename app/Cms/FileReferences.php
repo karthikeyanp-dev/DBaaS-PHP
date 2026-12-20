@@ -150,19 +150,9 @@ final class FileReferences
     private static function inLongText(mixed $blocks, string $path): array
     {
         $found = [];
-
-        foreach (is_array($blocks) ? $blocks : [] as $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-            foreach (($block['type'] ?? null) === 'list' ? (array) ($block['items'] ?? []) : [$block['content'] ?? []] as $content) {
-                foreach (is_array($content) ? $content : [] as $inline) {
-                    if (is_array($inline) && is_array($inline['link'] ?? null)) {
-                        $found = [...$found, ...self::one($inline['link']['file'] ?? null, $path, self::LINKABLE, self::FILE)];
-                    }
-                }
-            }
-        }
+        RichText::eachLink($blocks, function (mixed $to) use (&$found, $path): void {
+            $found = [...$found, ...self::one(is_array($to) ? ($to['file'] ?? null) : null, $path, self::LINKABLE, self::FILE)];
+        });
 
         return $found;
     }

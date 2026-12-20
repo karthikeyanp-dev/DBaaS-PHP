@@ -45,15 +45,15 @@ final class Pages
     }
 
     /** @param  array<string, mixed>|null  $content */
-    public static function make(string $slug = Document::HOME, bool $live = false, ?array $content = null): Document
+    public static function make(string $slug = Document::HOME, bool $live = false, ?array $content = null, string $kind = 'page'): Document
     {
         $document = new Document;
-        $document->kind = 'page';
-        $document->draft_slug = $slug;
+        $document->kind = $kind;
+        $document->draft_slug = Documents::get($kind)->hasAddress ? $slug : null;
         $document->draft = $content ?? self::content();
 
         if ($live) {
-            $document->live_slug = $slug;
+            $document->live_slug = $document->draft_slug;
             $document->published = $document->draft;
             $document->published_version = 1;
             $document->published_at = now();
@@ -62,6 +62,56 @@ final class Pages
         $document->save();
 
         return $document;
+    }
+
+    /**
+     * A document of another kind, made from its definition, live or a draft: a service, a policy, or one of the parts
+     * on every page (site, menu, wording).
+     *
+     * @param  array<string, mixed>  $content
+     */
+    public static function document(string $kind, array $content, string $slug = '', bool $live = true): Document
+    {
+        return self::make($slug, $live, Documents::get($kind)->create($content), $kind);
+    }
+
+    /**
+     * The company details and the menu of a small website, live: a main menu with a sub-menu, a header button, a
+     * footer column, policy links and a phone bar.
+     *
+     * @param  array<string, string>  $pages  menu label => document id
+     * @return array{site: Document, menu: Document}
+     */
+    public static function siteParts(array $pages = []): array
+    {
+        $item = fn (string $label, string $id, array $children = []): array => ['link' => ['to' => ['document' => $id], 'label' => $label], 'children' => $children];
+        $items = [];
+        foreach ($pages as $label => $id) {
+            $items[] = $item($label, $id);
+        }
+
+        return [
+            'site' => self::document('site', [
+                'companyName' => 'DBaaS Ltd',
+                'address' => ['line1' => '34 Snow Hill', 'town' => 'Wolverhampton', 'postcode' => 'WV2 4AG', 'country' => 'United Kingdom'],
+                'footerText' => 'A UK-based provider of integrated IT, cloud and digital solutions.',
+                'phone' => '+44 7480 080202',
+                'phoneLink' => 'tel:+447480080202',
+                'email' => 'admin@dbaasltd.com',
+                'topBarNote' => 'Enquiries answered within 3 hours',
+                'social' => [['network' => 'linkedin', 'address' => 'https://www.linkedin.com/company/dbaasltd-uk']],
+                'seo' => ['titleEnding' => '| DBaaS Ltd', 'description' => 'IT and digital services.'],
+                'notFound' => ['heading' => 'Page not found', 'text' => 'This page is not here.', 'buttons' => [['link' => ['to' => '/', 'label' => 'Go to the home page']]]],
+            ]),
+            'menu' => self::document('menu', [
+                'mainMenu' => $items,
+                'headerButton' => ['to' => '/get-quote', 'label' => 'Get a quote'],
+                'footerColumns' => [['heading' => 'Company', 'links' => $items]],
+                'policyLinks' => $items,
+                'copyrightText' => '© 2026 DBaaS Limited.',
+                'phoneBar' => ['button' => ['to' => '/get-quote', 'label' => 'Get a quote', 'style' => 'text']],
+            ]),
+        ];
     }
 
     /** @return list<string> the path of the cards of the first section */

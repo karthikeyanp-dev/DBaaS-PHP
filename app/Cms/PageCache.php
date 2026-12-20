@@ -59,6 +59,26 @@ final class PageCache
         return preg_match('/^[A-Za-z0-9_-]{1,200}$/', $slug) === 1 ? self::root()."/pages/{$slug}.html" : null;
     }
 
+    /**
+     * Whether a page may be kept: not one that changes by itself without a publish, which is a page with a job board
+     * or a CV form, because a role closes at the end of its day, UK time (BUILD-PLAN.md, architecture 5).
+     *
+     * @param  array<array-key, mixed>  $content  the published page
+     */
+    public static function keeps(array $content): bool
+    {
+        foreach (is_array($content['sections'] ?? null) ? $content['sections'] : [] as $section) {
+            if (! is_array($section) || ($section['hidden'] ?? false) === true) {
+                continue;
+            }
+            if (($section['type'] ?? null) === 'jobBoard' || (($section['type'] ?? null) === 'form' && ($section['formType'] ?? null) === 'cv')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** The number to note before a render reads anything. */
     public static function generation(): int
     {

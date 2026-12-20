@@ -14,7 +14,7 @@ test('a visitor gets the home page without cookies, and the video starts on requ
     expect(response?.headers()['set-cookie']).toBeUndefined();
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Tech powerhouse\.\s*Design visionaries\./);
-    await expect(page.getByRole('link', { name: 'Get a quote' })).toHaveAttribute('href', '/get-quote');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Get a quote' })).toHaveAttribute('href', '/get-quote');
     await expect(page.locator('[data-cms-path]')).toHaveCount(0);
     expect(videos).toEqual([]);
 

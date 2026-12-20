@@ -114,15 +114,12 @@ it('draws the picture or the video beside the heading', function () {
 
 it('draws a page without a single database query once its data is loaded', function () {
     $page = Pages::make(live: true);
-    $content = $page->published ?? [];
-    $type = Documents::get('page');
-    $data = PageData::load($type, $content);
-    $resolved = $data->page($type, $content);
+    $loaded = ['visitors' => Draw::load($page), 'editor' => Draw::load($page, forVisitors: false)];
 
     DB::listen(fn () => throw new RuntimeException('A template asked the database.'));
 
-    foreach ([null, EDIT] as $edit) {
-        expect(View::make('site.page', ['page' => $resolved, 'edit' => $edit])->render())->toContain('Tech powerhouse.');
+    foreach (['visitors' => null, 'editor' => EDIT] as $who => $edit) {
+        expect(View::make('site.page', [...$loaded[$who], 'edit' => $edit])->render())->toContain('Tech powerhouse.');
     }
 });
 

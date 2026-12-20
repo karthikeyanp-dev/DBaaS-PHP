@@ -26,3 +26,90 @@
         letter-spacing: var(--tracking-heading);
     }
 }
+
+/*
+ * The drop-downs of the menu bar (components/site/header.blade.php): hidden until their arrow button is open, which
+ * resources/js/site.ts also does under the mouse. Without the script they open under the mouse and while the keyboard
+ * is inside them.
+ */
+@layer components {
+    [data-dropdown] > .dropdown {
+        display: none;
+    }
+
+    html.js [data-dropdown] > [aria-expanded='true'] + .dropdown,
+    html:not(.js) [data-dropdown]:hover > .dropdown,
+    html:not(.js) [data-dropdown]:focus-within > .dropdown {
+        display: block;
+    }
+
+    [data-dropdown] > [aria-expanded='true'] > svg {
+        rotate: 180deg;
+    }
+}
+
+/*
+ * Long text (components/cms/rich-text.blade.php): the paragraphs, headings and lists of a policy, an answer or a text
+ * section, as mockup 09-Policy-GDPR spaces them. Its size and colour come from where it stands.
+ */
+@layer components {
+    .rich-text > * + * {
+        margin-top: calc(var(--spacing) * 16);
+    }
+
+    .rich-text > :is(h2, h3, h4) {
+        margin-top: calc(var(--spacing) * 28);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--leading-snug);
+    }
+
+    .rich-text > h2 {
+        font-size: var(--text-24);
+    }
+
+    .rich-text > h3 {
+        font-size: var(--text-20);
+    }
+
+    .rich-text > h4 {
+        font-size: var(--text-lead);
+    }
+
+    .rich-text > :is(h2, h3, h4) + * {
+        margin-top: calc(var(--spacing) * 10);
+    }
+
+    .rich-text > :first-child {
+        margin-top: 0;
+    }
+
+    .rich-text :is(ul, ol) {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--spacing) * 8);
+        padding-left: calc(var(--spacing) * 22);
+    }
+
+    .rich-text ul {
+        list-style: disc;
+    }
+
+    .rich-text ol {
+        list-style: decimal;
+    }
+
+    .rich-text strong {
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-ink);
+    }
+
+    .rich-text a {
+        color: var(--color-brand);
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .rich-text a:hover {
+        color: var(--color-link-hover);
+    }
+}
