@@ -1,17 +1,29 @@
 <?php
 
+use App\Cms\Ids;
 use App\Cms\SaveDraft;
+use App\Media\MediaLibrary;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\MediaFiles;
 use Tests\Support\Pages;
 
 // Saving a batch of operations into the draft: applied once, two people on one page, the answer.
 
+beforeEach(fn () => MediaFiles::useTemporaryFolders());
+afterEach(fn () => MediaFiles::removeTemporaryFolders());
+
 function heading(string $value, string $from): array
 {
     return ['type' => 'set', 'path' => ['hero', 'heading'], 'value' => $value, 'from' => $from];
+}
+
+/** A file in Pictures & files, by its id. */
+function fileInLibrary(string $name, string $bytes): string
+{
+    return app(MediaLibrary::class)->store(MediaFiles::write($name, $bytes), $name)->media->id;
 }
 
 it('saves a batch into the draft and counts the version up', function () {
@@ -45,6 +57,31 @@ it('applies a batch sent again after a lost answer once, and gives the same answ
         ->and($page->draft_version)->toBe(2)
         ->and(array_column($page->draft['sections'][0]['cards'], 'id')[2])->toBe($first)
         ->and(DB::table('applied_saves')->where('document_id', $page->id)->count())->toBe(1);
+});
+
+it('keeps a PDF or a missing file out of a picture, whether the whole picture or only its file is set', function () {
+    $page = Pages::make();
+    $editor = User::factory()->editor()->create();
+    $picture = fileInLibrary('team.png', MediaFiles::png(300, 100));
+    $pdf = fileInLibrary('brochure.pdf', MediaFiles::pdf());
+    $refused = ['reason' => 'refused', 'message' => 'Choose a picture of Pictures & files.'];
+    $save = fn (string $batch, int $base, array $operation): array => app(SaveDraft::class)->save($page->id, $editor, $batch, $base, [$operation]);
+
+    $whole = $save('batch-files-01', 1, ['type' => 'set', 'path' => ['hero', 'image'], 'value' => ['file' => $pdf], 'from' => null]);
+    $nested = $save('batch-files-02', 1, ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $pdf, 'from' => null]);
+    $missing = $save('batch-files-03', 1, ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => Ids::new(), 'from' => null]);
+
+    expect($whole['conflicts'][0]['problem'])->toBe($refused)
+        ->and($nested['conflicts'][0]['problem'])->toBe($refused)
+        ->and($missing['conflicts'][0]['problem'])->toBe($refused)
+        ->and($page->fresh()?->draft['hero'])->not->toHaveKey('image')
+        ->and($page->fresh()?->draft_version)->toBe(1);
+
+    // A real picture still goes in.
+    $saved = $save('batch-files-04', 1, ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $picture, 'from' => null]);
+
+    expect($saved['conflicts'])->toBe([])
+        ->and($page->fresh()?->draft['hero']['image'])->toBe(['file' => $picture]);
 });
 
 it('keeps both changes when two people change different things', function () {

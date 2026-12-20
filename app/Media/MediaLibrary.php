@@ -7,6 +7,8 @@ use App\Media\Svg\SvgCleaner;
 use App\Models\Media;
 use App\Models\MediaVersion;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -15,7 +17,8 @@ use Throwable;
 /**
  * Stores an uploaded file under "Pictures & files" (docs/decisions.md, "Pictures and files"):
  * - judged by its content (FileKind), with the size limits of config/media.php;
- * - the same file is stored only once: uploading it again gives back the one already there;
+ * - the same file is stored only once: uploading it again gives back the one already there. Uploads of the same bytes
+ *   take turns (a lock per content hash), so two at once cannot both find nothing and both store it;
  * - pictures become WebP widths (PictureMaker) and drawings are cleaned (SvgCleaner); both keep their original in the
  *   private store, because a photo can hold the place where it was taken;
  * - PDFs and videos are public as they were uploaded.
@@ -25,6 +28,8 @@ use Throwable;
  */
 final class MediaLibrary
 {
+    private const string LOCK_PREFIX = 'media-upload:';
+
     /**
      * @param  array{alt?: string, caption?: string|null}  $details
      */
@@ -36,10 +41,34 @@ final class MediaLibrary
 
         $sha256 = (string) hash_file('sha256', $path);
 
-        if (($existing = $this->findCurrent($sha256)) !== null) {
-            return new StoredFile($existing, alreadyThere: true);
+        // The same bytes are stored one at a time: the look for "already there" and the write that follows are one step.
+        // Without this, two uploads at once both find nothing and make two files. A hash cannot be unique in the
+        // database, because an old version of a replaced file keeps its hash and may be uploaded again as a new file.
+        // Whatever later replaces a file's current version must take this same lock.
+        $lock = Cache::lock(self::LOCK_PREFIX.$sha256, self::lockHold());
+
+        try {
+            $lock->block(self::lockWait());
+        } catch (LockTimeoutException) {
+            throw new RefusedFile('This file is being uploaded just now. Wait a minute, then look in Pictures & files before you try again.');
         }
 
+        try {
+            if (($existing = $this->findCurrent($sha256)) !== null) {
+                return new StoredFile($existing, alreadyThere: true);
+            }
+
+            return $this->write($path, $clientName, $details, $by, $type, $bytes, $sha256);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @param  array{alt?: string, caption?: string|null}  $details
+     */
+    private function write(string $path, string $clientName, array $details, ?User $by, Detected $type, int $bytes, string $sha256): StoredFile
+    {
         MediaFolders::prepare();
 
         $id = Ids::new();
@@ -109,6 +138,22 @@ final class MediaLibrary
         }
 
         return new StoredFile($media, alreadyThere: false);
+    }
+
+    /** How long a second upload of the same file waits for the first (config/media.php). */
+    private static function lockWait(): int
+    {
+        $seconds = config('media.lock_wait');
+
+        return is_int($seconds) && $seconds >= 0 ? $seconds : 60;
+    }
+
+    /** After this many seconds a lock left behind by a request that died frees itself (config/media.php). */
+    private static function lockHold(): int
+    {
+        $seconds = config('media.lock_hold');
+
+        return is_int($seconds) && $seconds > 0 ? $seconds : 120;
     }
 
     private function checkWeight(Detected $type, int $bytes): void

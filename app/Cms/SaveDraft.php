@@ -3,7 +3,6 @@
 namespace App\Cms;
 
 use App\Models\Document;
-use App\Models\Media;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +61,7 @@ final class SaveDraft
             }
 
             $before = $document->draft_version;
-            $result = (new Operations($document->type(), fn (string $id): ?string => self::fileKind($id)))
+            $result = (new Operations($document->type(), FileReferences::kindsOf(...)))
                 ->applyAll($document->draft, $read);
 
             if (! JsonContent::same($result['content'], $document->draft)) {
@@ -97,12 +96,5 @@ final class SaveDraft
     private function latest(Document $document, bool $needed): array
     {
         return $needed ? ['latest' => ['version' => $document->draft_version, 'content' => $document->draft]] : [];
-    }
-
-    private static function fileKind(string $id): ?string
-    {
-        $kind = Media::query()->whereKey($id)->value('kind');
-
-        return is_string($kind) ? $kind : null;
     }
 }

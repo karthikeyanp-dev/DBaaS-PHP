@@ -21,6 +21,11 @@ return [
     // measurement on the host (deploy/trial), aiming at 40 (docs/decisions.md).
     'max_megapixels' => (int) env('MEDIA_MAX_MEGAPIXELS', 40),
 
+    // Two uploads of the same file take turns (App\Media\MediaLibrary): the second waits up to `lock_wait` seconds for
+    // the first, and a lock left by a request that died frees itself after `lock_hold` seconds.
+    'lock_wait' => 60,
+    'lock_hold' => 120,
+
     // WebP widths made at upload, up to the picture's own width, plus one at its own width (at most the largest).
     'widths' => [160, 320, 480, 640, 960, 1280, 1920, 2560],
 

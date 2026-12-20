@@ -182,6 +182,14 @@ function check_php(Report $r, bool $cli): void
     }
 
     $r->info('How PHP runs', PHP_SAPI.($cli ? '' : ', '.text($_SERVER['SERVER_SOFTWARE'] ?? 'unknown server')));
+    if (! $cli) {
+        // Password-reset emails are sent after the answer has gone (docs/decisions.md, "Fixes after the review of Phases 0
+        // and 1"). That only hides the wait, and the difference between an address that has an account and one that has
+        // not, where PHP can let the visitor go before it finishes.
+        function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request')
+            ? $r->pass('Answer can be sent before PHP finishes', function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : 'litespeed_finish_request')
+            : $r->warn('Answer can be sent before PHP finishes', 'no', 'Without it a reset email is sent before the page answers: the wait is longer and shows whether an address has an account. Ask the host for PHP-FPM or LiteSpeed (LSAPI).');
+    }
     if ($cli) {
         $r->info('PHP program', PHP_BINARY, 'Use this exact program in the cron jobs if its version matches the website.');
     }

@@ -2,15 +2,21 @@
 
 use App\Cms\Draw;
 use App\Cms\GoLive;
+use App\Cms\Ids;
 use App\Cms\PageCache;
 use App\Cms\SaveDraft;
+use App\Media\MediaLibrary;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\MediaFiles;
 use Tests\Support\Pages;
 
 // Going live (BUILD-PLAN.md, architecture 5): Publish with the version check, the revision, redirects, search rebuilt in
 // full, and the page cache with its generation number.
+
+beforeEach(fn () => MediaFiles::useTemporaryFolders());
+afterEach(fn () => MediaFiles::removeTemporaryFolders());
 
 function setHeading(Document $page, User $by, string $value, string $batch): array
 {
@@ -65,6 +71,55 @@ it('publishes nothing that is not finished, and says what is missing', function 
     expect($answer['published'])->toBeFalse()
         ->and($answer['problems'][$page->id])->toContain(['path' => 'hero.heading', 'message' => 'This is needed before publishing.'])
         ->and($page->fresh()?->published['hero']['heading'])->toBe('Tech powerhouse.');
+});
+
+it('publishes nothing that points at a picture which is not a picture or not there, however it got into the draft', function (string $which) {
+    $page = Pages::make(live: true);
+    $editor = User::factory()->editor()->create();
+    $library = app(MediaLibrary::class);
+    $files = [
+        'pdf' => $library->store(MediaFiles::write('brochure.pdf', MediaFiles::pdf()), 'brochure.pdf')->media->id,
+        'picture' => $library->store(MediaFiles::write('team.png', MediaFiles::png(300, 100)), 'team.png')->media->id,
+        'gone' => Ids::new(),
+    ];
+
+    // Written straight into the draft, as an older save or an import could have left it.
+    $draft = $page->draft;
+    $draft['hero']['beside'] = 'image';
+    $draft['hero']['image'] = ['file' => $files[$which], 'alt' => 'The team'];
+    $draft['hero']['buttons'][0]['link']['to'] = ['file' => $files['gone']];
+    $page->draft = $draft;
+    $page->draft_version = 2;
+    $page->save();
+    $generation = PageCache::generation();
+
+    $answer = app(GoLive::class)->publish([$page->id => 2], $editor);
+    $problems = $answer['problems'][$page->id] ?? [];
+
+    // The link to a file that is not there is refused in every case; the picture only when it is wrong.
+    expect($answer['published'])->toBeFalse()
+        ->and($problems)->toContain(['path' => 'hero.buttons.'.$page->draft['hero']['buttons'][0]['id'].'.link.to', 'message' => 'Choose a file of Pictures & files that fits here.'])
+        ->and(in_array(['path' => 'hero.image.file', 'message' => 'Choose a picture of Pictures & files.'], $problems, true))->toBe($which !== 'picture')
+        ->and($page->fresh()?->published['hero']['heading'])->toBe('Tech powerhouse.')
+        ->and(PageCache::generation())->toBe($generation);
+})->with(['a PDF' => 'pdf', 'a file that is not there' => 'gone', 'a real picture' => 'picture']);
+
+it('publishes a draft whose pictures and files are all in Pictures & files and of the right kind', function () {
+    $page = Pages::make(live: true);
+    $editor = User::factory()->editor()->create();
+    $library = app(MediaLibrary::class);
+    $picture = $library->store(MediaFiles::write('team.png', MediaFiles::png(300, 100)), 'team.png')->media->id;
+    $pdf = $library->store(MediaFiles::write('brochure.pdf', MediaFiles::pdf()), 'brochure.pdf')->media->id;
+
+    $draft = $page->draft;
+    $draft['hero']['beside'] = 'image';
+    $draft['hero']['image'] = ['file' => $picture, 'alt' => 'The team'];
+    $draft['hero']['buttons'][0]['link']['to'] = ['file' => $pdf];
+    $page->draft = $draft;
+    $page->draft_version = 2;
+    $page->save();
+
+    expect(app(GoLive::class)->publish([$page->id => 2], $editor)['published'])->toBeTrue();
 });
 
 it('keeps a drawn page in the cache, at its own address in exact case', function () {

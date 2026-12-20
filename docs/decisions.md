@@ -120,7 +120,8 @@ in those projects' `docs/decisions.md`.
   destination and the `.htaccess` rules of the page cache.
 - **`backup-trial.php`** (cron only) dumps a test table with `mysqldump` and with our own PHP dump, packs it with test files
   into an AES-256 zip, sends it off the server (FTP, FTPS or S3-compatible), fetches it back, restores it into a second
-  database and folder and compares checksums. It refuses databases that hold anything but its test table.
+  database and folder and compares checksums. It refuses databases that hold any table at all (changed on 20 Dec 2026, see
+  "Fixes after the review of Phases 0 and 1").
 - **SFTP is only checked for a connection** by the trial: sending over SFTP from plain PHP needs the `ssh2` extension,
   which cPanel hosts rarely have. The website itself would use `league/flysystem-sftp-v3`, which needs no extension.
 - **`mysqldump` from MariaDB 11.8 insists on TLS;** when the server offers none, the trial tries again without it and says
@@ -342,6 +343,66 @@ in those projects' `docs/decisions.md`.
   tablet and phone widths.
 - **Browser tests of the editor publish only the Contact page,** so the visitor tests of the home page never see their
   changes, and run one after another with two minutes each, because signing in is slow on the Docker stack.
+
+### Fixes after the review of Phases 0 and 1 (20 Dec 2026)
+
+An outside review gave "conditional approval" with six findings. Each was reproduced first (a scratch script or a test that
+failed), then fixed. Phase 3 stays on hold until the hosting trial has run on the client's account and the editor has been
+tried there; that is the reviewer's condition and Arwin's call. (Arwin chose to go on locally: "Phase 3 next, before the
+trial", below.)
+
+- **The reset email is sent after the page has answered** (`App\Auth\ResetPasswordNotification`, bound over Filament's).
+  Filament's own notification is queued, the plan has no queue worker, and `QUEUE_CONNECTION=database`, so the email would
+  have waited for a worker that never runs. Sending it inside the request is not an option either: Filament pads the
+  answer to 200 ms so that it does not tell whether an address has an account, and an SMTP conversation would show the
+  difference. It uses Laravel's `deferred` connection: the job runs after the response, in the same PHP process, with no
+  worker. A failure goes to the log only (the person can ask again, three times an hour). *Check on the host:* the
+  response must really be released before the mail is sent (`fastcgi_finish_request` or LiteSpeed's equivalent), or the
+  timing difference comes back; the trial's `server-check.php` is where to see it. Proof: Pest with the queue on `database`,
+  and a Playwright journey on the browser-test site (`password-reset.spec.ts`: one email in Mailpit within seconds of the
+  answer, the link sets the password once, the other computer is signed out, nothing for an unknown address).
+- **A photo is made smaller before it is turned.** Turning a 24-megapixel photo held three full-size copies and ran out of
+  PHP's 256 MB (even an upside-down one). Now the width is limited first and the turn works on the small picture, and the
+  memory estimate counts the turn's three copies. Measured in separate processes under a real 256 MB: upright 150 MB,
+  upside down 150 MB, turned sideways 207 MB. A narrow and very tall picture that would still not fit is refused with the
+  usual message instead of stopping PHP. *To be measured again on the host's GD.*
+- **One upload of the same file at a time** (`MediaLibrary::store` takes `Cache::lock('media-upload:<sha256>')`). A unique
+  index on the hash would be wrong: an older version of a replaced file keeps its hash. Two people uploading the same file
+  at once now get one picture, one version and one set of files (checked with three simultaneous processes on the
+  database cache); the second says "was already there". If the lock cannot be had within 60 seconds the person is asked to
+  look in Pictures & files and try again. Whatever later replaces a file's current version has to take the same lock.
+- **Pictures and files are checked on every edit and at Publish** (`App\Cms\FileReferences`). The editor checked only a
+  value that was a whole picture, so setting `hero.image.file` to a PDF, or to a file that no longer exists, was accepted
+  and Publish did not look. Now every picture, file and link-to-file reference in a document is found by walking the
+  type's fields: a change that adds a new reference is checked when it arrives (one lookup for each change that brings one
+  in, none for words or moves), Publish checks all of them, and a reference that was already bad does not stop an
+  unrelated edit. The problem gives the field's path. The Publish window lists the same problems as Publish
+  (`GoLive::problemsOf`, used by both), so it never offers a Publish that is then refused; "Show me" on a picture's file or
+  a link's target goes to the picture or the item that holds it.
+- **The backup trial removes only what it made.** It dropped a table called `trial_items` that it had not made, even when it
+  had refused the database. Now: the table name is new for every run (`trial_items_` and 8 hex digits) and no dump holds a
+  DROP; the databases must be two different ones (also when they are spelt differently for one server) and must hold no
+  table at all, checked before anything is written; each table, the work folder and the archive are noted as the run's own
+  only after the run made them, and only those are removed; a lock file lets one run work at a time, a second one exits with
+  code 3 and touches nothing. A `--keep` run or a run killed half way leaves tables, and the next run refuses until they are
+  dropped by hand (`deploy/trial/README.md`, "Trial leftovers"): refusing is the safe side.
+- **The trial's disk figure is the peak, measured at each stage** (after the test files and dumps, after packing, after
+  fetching back, after unpacking), with the free space and the database storage of the test table beside it. It had been
+  taken once after packing and reported 8 MB where the folder held 13 MB; the peak is about three times the test files.
+- **Reviewed before committing.** The fixes were read and checked again: `npm run check` and `npm run test:e2e` pass, and the
+  backup trial was run on the developer computer's two empty trial databases (both dumps came back row for row, and only its
+  own tables and folder were removed; a table it had not made, the same database named twice and the same database reached
+  by its IP address were each refused with nothing changed). One gap was found and closed: the Publish window still listed
+  only what is missing, so a page with a wrong picture showed Publish ready, was refused, and showed the same window again
+  with nothing to fix.
+
+### Phase 3 next, before the trial (decided by Arwin, 20 Dec 2026)
+
+- **Phase 3 starts in a new session, on the developer computer, before the hosting trial,** as Phase 2 did. That sets aside
+  the outside reviewer's condition (Phase 3 only after the trial and after the editor was tried on the host); it is Arwin's
+  call. The risk is the same as for Phase 2: what the trial finds (PHP version, GD and its memory, the database version,
+  whether PHP can answer before it finishes, the page cache's `.htaccess` rules, LiteSpeed) may change work already built.
+  Phases 1, 2 and 3 are not done until they have been tried on the host.
 
 ## Carried over (still valid)
 

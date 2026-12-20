@@ -5,6 +5,7 @@ use App\Media\FileKind;
 use App\Media\PictureMaker;
 use App\Media\RefusedFile;
 use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\Process;
 use Tests\Support\MediaFiles;
 
 /*
@@ -95,6 +96,68 @@ it('turns photos taken on their side upright', function (int $orientation, array
     'turned left' => [8, [200, 400]],
 ]);
 
+it('turns a photo wider than the largest width upright from its smaller copy, the same way up as turning it whole', function (int $orientation, array $mark, array $plain) {
+    // 2600 × 900 once upright: wider than 2560, so it is made smaller before it is turned (a 24-megapixel photo cannot
+    // be turned whole in 256 MB). The test picture has a white square in the corner that is top left as it is stored.
+    $stored = $orientation >= 5 ? [900, 2600] : [2600, 900];
+    [$made, $folder] = makePicture(MediaFiles::jpegWithOrientation($stored[0], $stored[1], $orientation));
+
+    expect([$made['width'], $made['height']])->toBe([2600, 900])
+        ->and($made['widths'])->toBe([160, 320, 480, 640, 960, 1280, 1920, 2560]);
+
+    foreach ($made['widths'] as $width) {
+        $size = getimagesize("{$folder}/picture-{$width}.webp");
+
+        // The height follows the width to the nearest pixel (the picture's own rounding may go either way).
+        expect($size[0] ?? 0)->toBe($width)
+            ->and(abs(($size[1] ?? 0) - 900 * $width / 2600))->toBeLessThan(1.0);
+    }
+
+    $webp = imagecreatefromwebp("{$folder}/picture-2560.webp");
+    $red = fn (array $at): int => (imagecolorat($webp, $at[0], $at[1]) >> 16) & 0xFF;
+
+    // White is 255 red, the purple ground 145.
+    expect($red($mark))->toBeGreaterThan(240)->and($red($plain))->toBeLessThan(200);
+})->with([
+    'upright' => [1, [50, 50], [2510, 836]],
+    'upside down' => [3, [2510, 836], [50, 50]],
+    'turned right' => [6, [2510, 50], [50, 50]],
+    'turned left' => [8, [50, 836], [2510, 50]],
+]);
+
+it('makes photos whichever way up inside a real memory limit, or refuses them in words', function (int $orientation, int $storedWidth, int $storedHeight, string $limit, string $status) {
+    // The photo is drawn in a process of its own too: this one has run hundreds of tests and may not have 96 MB left.
+    $path = MediaFiles::folder().'/big.jpg';
+    $folder = MediaFiles::folder().'/out-big';
+    File::ensureDirectoryExists($folder);
+    (new Process([PHP_BINARY, '-d', 'memory_limit=1G', base_path('tests/Support/photo-maker.php'), $path, (string) $storedWidth, (string) $storedHeight, (string) $orientation]))
+        ->setTimeout(120)
+        ->mustRun();
+
+    $run = new Process([PHP_BINARY, '-d', "memory_limit={$limit}", '-d', 'display_errors=0', base_path('tests/Support/picture-probe.php'), $path, $folder]);
+    $run->setTimeout(120)->run();
+
+    // No answer at all means PHP ran out of memory and stopped, which is the failure this test is for.
+    expect($run->getOutput())->not->toBe('', 'The process stopped without an answer: '.$run->getErrorOutput());
+
+    $answer = json_decode($run->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($answer['status'])->toBe($status)
+        ->and(count(File::files($folder)))->toBe($status === 'made' ? 8 : 0);
+
+    if ($status === 'refused') {
+        expect($answer['message'])->toBe(PictureMaker::TOO_LARGE);
+    }
+})->with([
+    // 24 megapixels in the 256 MB the host gives PHP.
+    '24 MP upright' => [1, 6000, 4000, '256M', 'made'],
+    '24 MP upside down' => [3, 6000, 4000, '256M', 'made'],
+    '24 MP turned right' => [6, 6000, 4000, '256M', 'made'],
+    // 2000 × 8000 upright, narrow and tall: nothing smaller to turn instead. Upright it fits in 200 MB (see the estimate
+    // test below); turned it needs three copies of 64 MB, so it is refused in words instead of ending the request.
+    'narrow and tall, turned right' => [6, 8000, 2000, '200M', 'refused'],
+]);
+
 it('leaves the notes a photo carries out of the public pictures', function () {
     [$made, $folder] = makePicture(MediaFiles::jpegWithOrientation(300, 200, 1, 'GPS 51.5072 N 0.1276 W'));
 
@@ -152,6 +215,22 @@ it('refuses pictures that would not fit in the memory PHP has', function () {
         // 2560 × 6000 is 15 megapixels, but its largest width is the whole picture again: about 120 MB.
         expect(PictureMaker::fitsInMemory(2560, 6000, 2560))->toBeFalse()
             ->and(PictureMaker::fitsInMemory(1000, 1000, 1000))->toBeTrue();
+    } finally {
+        ini_set('memory_limit', (string) $limit);
+    }
+});
+
+it('counts the three copies GD holds while it turns a picture, at the size the picture has then', function () {
+    $limit = ini_get('memory_limit');
+    ini_set('memory_limit', (string) (memory_get_usage(true) + 170 * 1024 * 1024));
+
+    try {
+        // 2000 × 8000 is 64 MB decoded and is not made smaller: turned it needs 192 MB, not turned about 135 MB.
+        expect(PictureMaker::fitsInMemory(2000, 8000, 2000))->toBeTrue()
+            ->and(PictureMaker::fitsInMemory(2000, 8000, 2000, turns: true))->toBeFalse()
+            // 6000 × 4000 is made 2560 wide first, so turning it costs three 17 MB copies, which changes nothing.
+            ->and(PictureMaker::fitsInMemory(6000, 4000, 2560))->toBeTrue()
+            ->and(PictureMaker::fitsInMemory(6000, 4000, 2560, turns: true))->toBeTrue();
     } finally {
         ini_set('memory_limit', (string) $limit);
     }

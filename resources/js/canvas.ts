@@ -414,10 +414,15 @@ const api: CanvasApi = {
     },
 
     focus(path) {
-        const element =
-            document.querySelector<HTMLElement>(`[data-cms-path="${quoted(path)}"]`) ??
-            document.querySelector<HTMLElement>(`[data-cms-item="${quoted(path.split('.').pop() ?? '')}"]`)?.querySelector<HTMLElement>('[data-cms-editable], [data-cms-pick]') ??
-            null;
+        // A problem can name a part inside a field (a picture's file, a link's target), which has no mark of its own: the
+        // nearest marked part around it is shown instead, the picture or the item that holds it.
+        let element: HTMLElement | null = null;
+        for (let parts = path.split('.'); parts.length > 0 && !element; parts = parts.slice(0, -1)) {
+            element =
+                document.querySelector<HTMLElement>(`[data-cms-path="${quoted(parts.join('.'))}"]`) ??
+                document.querySelector<HTMLElement>(`[data-cms-item="${quoted(parts[parts.length - 1] ?? '')}"]`)?.querySelector<HTMLElement>('[data-cms-editable], [data-cms-pick]') ??
+                null;
+        }
         if (!element) return false;
         const target = element.matches('[data-cms-editable], [data-cms-pick]') ? element : (element.querySelector<HTMLElement>('[data-cms-editable], [data-cms-pick]') ?? element);
         target.scrollIntoView({ block: 'center' });

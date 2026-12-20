@@ -12,14 +12,26 @@ export function localEditor(): { email: string; password: string } {
     return { email: match[1], password: match[2] };
 }
 
-export async function signIn(page: Page): Promise<void> {
-    const editor = localEditor();
+/** The person only the password-reset test uses (see the seeder). */
+export function resetTester(): { email: string; password: string } {
+    const seeder = readFileSync('database/seeders/DatabaseSeeder.php', 'utf8');
+    const match = seeder.match(/'Reset Tester', '([^']+)', '([^']+)'/);
+    if (!match?.[1] || !match[2]) throw new Error('The reset tester is missing from DatabaseSeeder.php.');
+
+    return { email: match[1], password: match[2] };
+}
+
+export async function signInAs(page: Page, person: { email: string; password: string }): Promise<void> {
     await page.goto('/admin/login');
     await page.waitForFunction(() => 'Livewire' in window);
-    await page.getByLabel('Email address').fill(editor.email);
-    await page.getByRole('textbox', { name: 'Password' }).fill(editor.password);
+    await page.getByLabel('Email address').fill(person.email);
+    await page.getByRole('textbox', { name: 'Password' }).fill(person.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
+}
+
+export async function signIn(page: Page): Promise<void> {
+    await signInAs(page, localEditor());
 }
 
 /** Opens the editor of a page and waits until the page in its frame can be edited. */

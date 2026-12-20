@@ -11,12 +11,21 @@ declare(strict_types=1);
  *
  * 1. Fills a test table in the trial database and makes test files.
  * 2. Dumps the table with mysqldump (when cron may run it) and with our own PHP dump.
- * 3. Packs the dumps and files into a zip encrypted with AES-256, and notes the peak disk use.
+ * 3. Packs the dumps and files into a zip encrypted with AES-256.
  * 4. Sends the zip to the off-server destination, removes it here and fetches it back.
- * 5. Restores each dump into the second, empty database and the files into a new folder, and compares checksums.
- * 6. Removes the test table, the files and the zip at the destination (keep them with --keep).
+ * 5. Restores each dump into the second database and the files into a new folder, and compares checksums.
+ * 6. Removes what this run made: the test tables, the files and the zip at the destination (keep them with --keep).
+ *    The disk use of the work folder and the free space are measured after every stage that adds files, and the
+ *    largest figure is reported.
  *
- * Both databases must hold nothing but the test table: the script refuses to start otherwise.
+ * What keeps it from touching anything that is not its own:
+ * - Both databases must be two different databases and hold no table at all: the script refuses to start otherwise,
+ *   before it writes anything. A `--keep` run, or a run that was stopped half way, leaves its tables behind, and the
+ *   next run refuses until they are dropped (README.md, "Trial leftovers").
+ * - The test table's name is made new for every run (trial_items_ and eight letters or digits). Each table, and the
+ *   work folder, is noted as this run's own only after this run created it, and only those are removed at the end.
+ * - A lock file beside config.php lets one run work at a time: a second cron run that starts meanwhile stops at once
+ *   and leaves the first untouched.
  */
 
 namespace DbaasTrial\BackupTrial;
@@ -32,7 +41,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-const TABLE = 'trial_items';
+const TABLE_PREFIX = 'trial_items_';
 const ROWS = 2000;
 
 final class Report
@@ -78,6 +87,53 @@ function text(mixed $value): string
 }
 
 /**
+ * The disk the trial takes, noted after every stage that adds files (the folder's size and the disk's free space), so
+ * the largest figure is the real peak and not what was left at one moment.
+ */
+final class Disk
+{
+    public int $peak = 0;
+
+    public string $peakAt = '';
+
+    /** @var list<string> */
+    public array $stages = [];
+
+    private ?float $freeAtStart;
+
+    private ?float $freeLowest = null;
+
+    public function __construct(private readonly string $work, private readonly string $home)
+    {
+        $free = @disk_free_space($home);
+        $this->freeAtStart = $free === false ? null : $free;
+    }
+
+    public function note(string $stage): void
+    {
+        $size = folder_size($this->work);
+        $this->stages[] = "{$stage} ".megabytes($size);
+        if ($size > $this->peak) {
+            $this->peak = $size;
+            $this->peakAt = $stage;
+        }
+        $free = @disk_free_space($this->home);
+        if ($free !== false && ($this->freeLowest === null || $free < $this->freeLowest)) {
+            $this->freeLowest = $free;
+        }
+    }
+
+    public function summary(): string
+    {
+        $fall = $this->freeAtStart !== null && $this->freeLowest !== null
+            ? ' Free space on the disk went from '.megabytes($this->freeAtStart).' to a lowest of '.megabytes($this->freeLowest).' (other activity on the server moves it too).'
+            : '';
+
+        return 'Peak disk use of the work folder: '.megabytes($this->peak).' ('.$this->peakAt.'). After each stage: '.implode('; ', $this->stages).'.'.$fall;
+    }
+}
+
+/**
  * @param  array<string, mixed>  $config
  * @return array<string, mixed>
  */
@@ -105,16 +161,61 @@ function connect(array $db): PDO
     ]);
 }
 
-/** Refuses a database that holds anything but the test table. */
+/** @param array<string, mixed> $db */
+function address_of(array $db): string
+{
+    return strtolower(text($db['host'] ?? 'localhost')).':'.((int) ($db['port'] ?? 3306)).'/'.strtolower(text($db['name'] ?? ''));
+}
+
+/** Which database the connection really reached: names can be spelt differently (localhost, 127.0.0.1) for one server. */
+function identity_of(PDO $pdo): string
+{
+    $statement = $pdo->query('SELECT DATABASE(), @@hostname, @@port');
+    $row = $statement !== false ? $statement->fetch(PDO::FETCH_NUM) : false;
+
+    return is_array($row) ? strtolower(implode('|', array_map(text(...), $row))) : '';
+}
+
+/** Refuses a database that holds any table at all (a view counts too). Nothing has been written when this runs. */
 function guard_empty(PDO $pdo, string $label): void
 {
     $statement = $pdo->query('SHOW TABLES');
-    $tables = $statement !== false ? $statement->fetchAll(PDO::FETCH_COLUMN) : [];
-    $others = array_diff(array_map('strval', $tables), [TABLE]);
+    $tables = array_map('strval', $statement !== false ? $statement->fetchAll(PDO::FETCH_COLUMN) : []);
 
-    if ($others !== []) {
-        throw new RuntimeException("The {$label} database is not empty (".implode(', ', array_slice($others, 0, 5)).'). Use databases made for the trial only.');
+    if ($tables !== []) {
+        $more = count($tables) > 5 ? ' and '.(count($tables) - 5).' more' : '';
+
+        throw new RuntimeException("The {$label} database is not empty (".implode(', ', array_slice($tables, 0, 5)).$more.'). Use databases made for the trial only. '
+            .'Tables named '.TABLE_PREFIX.'… may be leftovers of an earlier trial run (README.md, "Trial leftovers"). Nothing was changed.');
     }
+}
+
+function table_exists(PDO $pdo, string $table): bool
+{
+    $statement = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+    $statement->execute([$table]);
+
+    return (int) $statement->fetchColumn() > 0;
+}
+
+/** What the table takes in the database (data and indexes), which the folder figure does not include. */
+function table_storage(PDO $pdo, string $table): int
+{
+    // The server keeps these figures from its last count: ask for a fresh one (MySQL 8 also caches them for a day).
+    try {
+        $pdo->exec('SET SESSION information_schema_stats_expiry = 0');
+    } catch (Throwable) {
+        // MariaDB has no such setting.
+    }
+    $analysed = $pdo->query('ANALYZE TABLE `'.$table.'`');
+    if ($analysed !== false) {
+        $analysed->fetchAll();
+    }
+
+    $statement = $pdo->prepare('SELECT COALESCE(DATA_LENGTH + INDEX_LENGTH, 0) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+    $statement->execute([$table]);
+
+    return (int) $statement->fetchColumn();
 }
 
 function folder_size(string $folder): int
@@ -144,11 +245,13 @@ function remove_folder(string $folder): void
     rmdir($folder);
 }
 
-/** Test rows with the awkward things a real site holds: quotes, backslashes, line breaks, emoji, NULLs and binary. */
-function fill_table(PDO $pdo): void
+/**
+ * Makes the table. There is no DROP and no IF NOT EXISTS: a table of that name that is somehow there already stops the
+ * run, and the caller notes the table as its own only once this has returned.
+ */
+function create_table(PDO $pdo, string $table): void
 {
-    $pdo->exec('DROP TABLE IF EXISTS '.TABLE);
-    $pdo->exec('CREATE TABLE '.TABLE.' (
+    $pdo->exec('CREATE TABLE `'.$table.'` (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         slug VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
         title VARCHAR(255) NOT NULL,
@@ -157,10 +260,14 @@ function fill_table(PDO $pdo): void
         flag TINYINT(1) NOT NULL DEFAULT 0,
         data BLOB NULL,
         created_at DATETIME NOT NULL,
-        UNIQUE KEY '.TABLE.'_slug (slug)
+        UNIQUE KEY `'.$table.'_slug` (slug)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+}
 
-    $insert = $pdo->prepare('INSERT INTO '.TABLE.' (slug, title, body, amount, flag, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+/** Test rows with the awkward things a real site holds: quotes, backslashes, line breaks, emoji, NULLs and binary. */
+function fill_rows(PDO $pdo, string $table): void
+{
+    $insert = $pdo->prepare('INSERT INTO `'.$table.'` (slug, title, body, amount, flag, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
     $pdo->beginTransaction();
     for ($i = 1; $i <= ROWS; $i++) {
         $insert->execute([
@@ -176,9 +283,9 @@ function fill_table(PDO $pdo): void
     $pdo->commit();
 }
 
-function table_checksum(PDO $pdo): string
+function table_checksum(PDO $pdo, string $table): string
 {
-    $statement = $pdo->query('SELECT id, slug, title, body, amount, flag, HEX(data) AS data, created_at FROM '.TABLE.' ORDER BY id');
+    $statement = $pdo->query('SELECT id, slug, title, body, amount, flag, HEX(data) AS data, created_at FROM `'.$table.'` ORDER BY id');
     $hash = hash_init('sha256');
     $count = 0;
     while ($statement !== false && ($row = $statement->fetch(PDO::FETCH_NUM)) !== false) {
@@ -229,7 +336,7 @@ function disabled_functions(): array
  *
  * @param  array<string, mixed>  $db
  */
-function dump_with_program(array $db, string $target, Report $report): bool
+function dump_with_program(array $db, string $table, string $target, Report $report): bool
 {
     if (! function_exists('proc_open') || in_array('proc_open', disabled_functions(), true)) {
         $report->line('WARN', 'mysqldump: cron\'s PHP may not start programs (proc_open). The website will use its own PHP dump.');
@@ -251,7 +358,7 @@ function dump_with_program(array $db, string $target, Report $report): bool
             foreach ([false, true] as $withoutTls) {
                 $write($withoutTls);
                 $pipes = [];
-                $process = @proc_open([$program, '--defaults-extra-file='.$defaults, '--single-transaction', '--quick', '--hex-blob', '--default-character-set=utf8mb4', '--no-tablespaces', '--skip-comments', '--skip-add-locks', '--result-file='.$target, text($db['name'] ?? ''), TABLE], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+                $process = @proc_open([$program, '--defaults-extra-file='.$defaults, '--single-transaction', '--quick', '--hex-blob', '--default-character-set=utf8mb4', '--no-tablespaces', '--skip-comments', '--skip-add-locks', '--skip-add-drop-table', '--result-file='.$target, text($db['name'] ?? ''), $table], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
                 if (! is_resource($process)) {
                     continue 2;
                 }
@@ -283,34 +390,37 @@ function dump_with_program(array $db, string $target, Report $report): bool
     return false;
 }
 
-/** Our own dump: the table's definition, then its rows in INSERTs of 100, binary columns as hex. */
-function dump_with_php(PDO $pdo, string $target): void
+/**
+ * Our own dump: the table's definition, then its rows in INSERTs of 100, binary columns as hex. It holds no DROP
+ * statement: restoring it must never remove a table.
+ */
+function dump_with_php(PDO $pdo, string $table, string $target): void
 {
     $out = fopen($target, 'wb');
     if ($out === false) {
         throw new RuntimeException('Cannot write the dump.');
     }
 
-    $create = $pdo->query('SHOW CREATE TABLE '.TABLE);
+    $create = $pdo->query('SHOW CREATE TABLE `'.$table.'`');
     $definition = $create !== false ? $create->fetch(PDO::FETCH_NUM) : false;
     if (! is_array($definition) || ! isset($definition[1])) {
         throw new RuntimeException('SHOW CREATE TABLE gave nothing.');
     }
 
-    $columns = $pdo->query('SHOW COLUMNS FROM '.TABLE);
+    $columns = $pdo->query('SHOW COLUMNS FROM `'.$table.'`');
     $binary = [];
     foreach ($columns !== false ? $columns->fetchAll(PDO::FETCH_ASSOC) : [] as $column) {
         $binary[text($column['Field'] ?? '')] = (bool) preg_match('/blob|binary/i', text($column['Type'] ?? ''));
     }
 
-    fwrite($out, "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nDROP TABLE IF EXISTS `".TABLE."`;\n".str_replace("\n", ' ', text($definition[1])).";\n");
+    fwrite($out, "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n".str_replace("\n", ' ', text($definition[1])).";\n");
 
-    $rows = $pdo->query('SELECT * FROM '.TABLE.' ORDER BY id');
+    $rows = $pdo->query('SELECT * FROM `'.$table.'` ORDER BY id');
     /** @var list<string> $batch */
     $batch = [];
-    $flush = function () use (&$batch, $out): void {
+    $flush = function () use (&$batch, $out, $table): void {
         if ($batch !== []) {
-            fwrite($out, 'INSERT INTO `'.TABLE.'` VALUES '.implode(',', $batch).";\n");
+            fwrite($out, 'INSERT INTO `'.$table.'` VALUES '.implode(',', $batch).";\n");
             $batch = [];
         }
     };
@@ -676,14 +786,34 @@ if (! is_array($config)) {
     exit(2);
 }
 
-$work = $home.'/work-'.gmdate('Ymd-His');
+// One run at a time. The lock is the first thing taken, before the databases are looked at: a second run that starts
+// while the first is working stops here and has touched nothing. It lasts until this process ends (PHP closes the
+// file then, and a run that was killed does not leave the lock behind). The file itself stays.
+$lock = @fopen($home.'/.backup-trial.lock', 'c');
+if ($lock === false) {
+    fwrite(STDERR, "Cannot make the lock file {$home}/.backup-trial.lock: is that folder writable? Nothing was touched.\n");
+    exit(2);
+}
+if (! flock($lock, LOCK_EX | LOCK_NB)) {
+    fwrite(STDERR, "Another run of the trial is still working (the lock {$home}/.backup-trial.lock is held). This run stopped and touched nothing.\n");
+    exit(3);
+}
+
+$table = TABLE_PREFIX.bin2hex(random_bytes(4));
+$work = $home.'/work-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(3));
 $remoteName = 'backup-trial-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(3)).'.zip';
 $password = text($config['archive_password'] ?? '');
 $megabytes = max(1, (int) ($config['test_megabytes'] ?? 64));
 $source = null;
 $restore = null;
 $target = null;
-$sent = false;
+$disk = null;
+
+// What this run made and may therefore remove. Each is set only after the thing was made, never before.
+$ownsSourceTable = false;
+$ownsRestoreTable = false;
+$ownsWork = false;
+$sendStarted = false;
 
 try {
     if (strlen($password) < 16) {
@@ -693,37 +823,51 @@ try {
         throw new RuntimeException('This PHP cannot make zips encrypted with AES-256.');
     }
 
-    $source = connect(section_of($config, 'db'));
-    $restore = connect(section_of($config, 'db_restore'));
+    // Before anything is written: two databases, different from each other, and both without a single table.
+    $sourceConfig = section_of($config, 'db');
+    $restoreConfig = section_of($config, 'db_restore');
+    if (text($sourceConfig['name'] ?? '') === '' || text($restoreConfig['name'] ?? '') === '') {
+        throw new RuntimeException('db.name and db_restore.name must both be set.');
+    }
+    if (address_of($sourceConfig) === address_of($restoreConfig)) {
+        throw new RuntimeException('db and db_restore must be two different databases. Nothing was changed.');
+    }
+    $source = connect($sourceConfig);
+    $restore = connect($restoreConfig);
+    if (identity_of($source) === identity_of($restore)) {
+        throw new RuntimeException('db and db_restore reach the same database on the server, spelt differently. They must be two different databases. Nothing was changed.');
+    }
     guard_empty($source, 'trial');
     guard_empty($restore, 'restore');
-    if (text(section_of($config, 'db')['name'] ?? '') === text(section_of($config, 'db_restore')['name'] ?? '')) {
-        throw new RuntimeException('db and db_restore must be two different databases.');
-    }
 
-    $freeBefore = @disk_free_space($home);
     mkdir($work, 0700);
+    $ownsWork = true;
+    $disk = new Disk($work, $home);
 
-    $report->step('Fill the test table ('.ROWS.' rows)', fn () => fill_table($source));
-    $sourceSum = table_checksum($source);
+    // Without DROP and without IF NOT EXISTS: if a table of this name is somehow there, this stops.
+    $report->line('INFO', "Test table of this run: {$table}");
+    $report->step('Fill the test table ('.ROWS.' rows)', function () use ($source, $table, &$ownsSourceTable): void {
+        create_table($source, $table);
+        $ownsSourceTable = true;
+        fill_rows($source, $table);
+    });
+    $sourceSum = table_checksum($source, $table);
     $report->line('INFO', "Test table: {$sourceSum}");
     $fileSums = $report->step("Make {$megabytes} MB of test files", fn () => make_files($work.'/pack/files', $megabytes));
 
     $dumps = [];
-    if (dump_with_program(section_of($config, 'db'), $work.'/pack/dump-mysqldump.sql', $report)) {
+    if (dump_with_program($sourceConfig, $table, $work.'/pack/dump-mysqldump.sql', $report)) {
         $dumps[] = 'dump-mysqldump.sql';
     }
-    $report->step('Our own PHP dump', fn () => dump_with_php($source, $work.'/pack/dump-php.sql'));
+    $report->step('Our own PHP dump', fn () => dump_with_php($source, $table, $work.'/pack/dump-php.sql'));
     $dumps[] = 'dump-php.sql';
+    $disk->note('after the test files and dumps');
 
     $zipPath = $work.'/'.$remoteName;
     $report->step('Pack into a zip encrypted with AES-256', fn () => pack_zip($zipPath, $work.'/pack', files_in($work.'/pack'), $password));
     $zipSum = (string) hash_file('sha256', $zipPath);
-    $peak = folder_size($work);
-    $freeAtPeak = @disk_free_space($home);
-    $report->line('INFO', 'Archive: '.megabytes((int) filesize($zipPath)).'. Peak disk use of the trial: '.megabytes($peak)
-        .($freeBefore !== false && $freeAtPeak !== false ? ' (free space went from '.megabytes($freeBefore).' to '.megabytes($freeAtPeak).')' : '')
-        .'. Compare with the account\'s quota on the cPanel home page.');
+    $disk->note('after packing');
+    $report->line('INFO', 'Archive: '.megabytes((int) filesize($zipPath)).'.');
 
     $check = new ZipArchive;
     $check->open($zipPath);
@@ -740,14 +884,16 @@ try {
         $report->line('WARN', 'No backup destination set: the archive was not sent off the server. The restore uses the local copy.');
         rename($zipPath, $fetched);
     } else {
+        // Set before the upload starts: a name that is this run's alone is safe to delete even if the upload stopped half way.
+        $sendStarted = true;
         $report->step('Send to '.$target->describe(), fn () => $target->put($zipPath, $remoteName));
-        $sent = true;
         unlink($zipPath);
         $report->step('Fetch it back', fn () => $target->get($remoteName, $fetched));
         hash_file('sha256', $fetched) === $zipSum
             ? $report->line('PASS', 'The fetched archive is identical to the one sent')
             : $report->line('FAIL', 'The fetched archive differs from the one sent');
     }
+    $disk->note('after fetching it back');
 
     $zip = new ZipArchive;
     if ($zip->open($fetched) !== true || ! $zip->setPassword($password) || ! $zip->extractTo($work.'/restore')) {
@@ -755,11 +901,23 @@ try {
     }
     $zip->close();
     $report->line('PASS', 'Unpacked with the password');
+    $disk->note('after unpacking');
 
     foreach ($dumps as $dump) {
-        $restore->exec('DROP TABLE IF EXISTS '.TABLE);
-        $report->step("Restore {$dump} into the second database", fn () => import($restore, $work.'/restore/'.$dump));
-        $restored = table_checksum($restore);
+        // The dumps hold no DROP. The table of this run is not in the second database yet (it was empty at the start, and
+        // the name is new), and from the second dump on it is removed here, because this run made it.
+        if ($ownsRestoreTable) {
+            $restore->exec('DROP TABLE `'.$table.'`');
+            $ownsRestoreTable = false;
+        }
+        if (table_exists($restore, $table)) {
+            throw new RuntimeException("The second database already holds {$table}, which this run did not make. Nothing was dropped.");
+        }
+        $report->step("Restore {$dump} into the second database", function () use ($restore, $work, $dump, &$ownsRestoreTable): void {
+            $ownsRestoreTable = true;
+            import($restore, $work.'/restore/'.$dump);
+        });
+        $restored = table_checksum($restore, $table);
         $restored === $sourceSum
             ? $report->line('PASS', "{$dump}: every row came back ({$restored})")
             : $report->line('FAIL', "{$dump}: rows differ: {$restored} against {$sourceSum}");
@@ -777,20 +935,85 @@ try {
 } catch (Throwable $e) {
     $report->line('FAIL', $e->getMessage());
 } finally {
-    if (! $keep) {
-        try {
-            if ($sent && $target !== null) {
-                $target->delete($remoteName);
+    // Measured before anything is removed. These lines are for the person reading the report, so a failure here only warns.
+    try {
+        if ($disk !== null && $disk->stages !== []) {
+            $storage = [];
+            if ($ownsSourceTable && $source !== null) {
+                $storage[] = megabytes(table_storage($source, $table)).' in the trial database';
             }
-            $source?->exec('DROP TABLE IF EXISTS '.TABLE);
-            $restore?->exec('DROP TABLE IF EXISTS '.TABLE);
-            remove_folder($work);
-            $report->line('INFO', 'Removed the test table, the files and the archive'.($sent ? ' (also at the destination)' : ''));
-        } catch (Throwable $e) {
-            $report->line('WARN', 'Cleaning up: '.$e->getMessage());
+            if ($ownsRestoreTable && $restore !== null) {
+                $storage[] = megabytes(table_storage($restore, $table)).' in the second';
+            }
+            $report->line('INFO', $disk->summary()
+                .($storage !== [] ? ' The test table also takes '.implode(' and ', $storage).' (database storage is not in the folder figures).' : '')
+                .' Compare with the account\'s quota on the cPanel home page.');
         }
+    } catch (Throwable $e) {
+        $report->line('WARN', 'Measuring the disk use: '.$e->getMessage());
+    }
+
+    // Only what this run made is touched: tables noted as its own, the work folder it created, the archive under its own
+    // name. Nothing else in either database or in the home folder is ever removed, and each removal has its own try so
+    // that one failure does not skip the others.
+    if ($keep) {
+        $left = array_filter([
+            $ownsSourceTable ? "table {$table} in the trial database" : null,
+            $ownsRestoreTable ? "table {$table} in the second database" : null,
+            $ownsWork ? "the folder {$work}" : null,
+            $sendStarted ? "{$remoteName} at the destination" : null,
+        ]);
+        $report->line('INFO', 'Kept: '.($left === [] ? 'nothing was made' : implode(', ', $left)).'. The next run refuses to start until the tables are dropped (README.md, "Trial leftovers").');
     } else {
-        $report->line('INFO', "Kept: {$work}".($sent ? ", and {$remoteName} at the destination" : ''));
+        $removed = [];
+        $cleaning = [
+            'the archive at the destination' => function () use ($sendStarted, $target, $remoteName): bool {
+                if ($sendStarted && $target !== null) {
+                    $target->delete($remoteName);
+
+                    return true;
+                }
+
+                return false;
+            },
+            'the test table in the trial database' => function () use ($ownsSourceTable, $source, $table): bool {
+                if ($ownsSourceTable && $source !== null) {
+                    $source->exec('DROP TABLE IF EXISTS `'.$table.'`');
+
+                    return true;
+                }
+
+                return false;
+            },
+            'the test table in the second database' => function () use ($ownsRestoreTable, $restore, $table): bool {
+                if ($ownsRestoreTable && $restore !== null) {
+                    $restore->exec('DROP TABLE IF EXISTS `'.$table.'`');
+
+                    return true;
+                }
+
+                return false;
+            },
+            'the work folder' => function () use ($ownsWork, $work): bool {
+                if ($ownsWork) {
+                    remove_folder($work);
+
+                    return true;
+                }
+
+                return false;
+            },
+        ];
+        foreach ($cleaning as $what => $clean) {
+            try {
+                if ($clean()) {
+                    $removed[] = $what;
+                }
+            } catch (Throwable $e) {
+                $report->line('WARN', "Cleaning up {$what}: ".$e->getMessage().' It stays; remove it by hand (README.md, "Trial leftovers").');
+            }
+        }
+        $report->line('INFO', 'Removed: '.($removed === [] ? 'nothing, because this run had made nothing' : implode(', ', $removed)).'.');
     }
 }
 

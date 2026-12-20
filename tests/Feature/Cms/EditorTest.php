@@ -164,6 +164,24 @@ it('lists what changed and what is missing for the Publish window, this page fir
         ->and(array_column($documents, 'id'))->not->toContain($settled->id);
 });
 
+it('lists in the Publish window a picture that Publish would refuse, so it never offers what cannot go live', function () {
+    $page = Pages::make(live: true);
+    editorSignedIn();
+    $pdf = $this->post('/admin/editor/upload', ['file' => UploadedFile::fake()->createWithContent('cover.png', MediaFiles::png(800, 600))])->json('picture.id');
+    Media::query()->whereKey($pdf)->update(['kind' => 'pdf']);
+
+    // Written straight into the draft, as an older save or an import could have left it.
+    $page->draft = [...$page->draft, 'hero' => [...$page->draft['hero'], 'beside' => 'image', 'image' => ['file' => $pdf, 'alt' => 'Cover']]];
+    $page->draft_version = 2;
+    $page->save();
+
+    $listed = $this->getJson('/admin/editor/changes?doc='.$page->id)->assertOk()->json('documents.0.problems');
+    $refused = $this->postJson('/admin/editor/publish', ['versions' => [$page->id => 2]])->assertOk()->json('problems.'.$page->id);
+
+    expect($listed)->toBe([['path' => 'hero.image.file', 'message' => 'Choose a picture of Pictures & files.']])
+        ->and($refused)->toBe($listed);
+});
+
 it('publishes the versions the window showed, and refuses a version that is not the latest', function () {
     $page = Pages::make(live: true);
     editorSignedIn();

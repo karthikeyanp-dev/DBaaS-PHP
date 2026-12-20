@@ -2,7 +2,6 @@
 
 namespace App\Cms;
 
-use App\Cms\Fields\FileField;
 use App\Cms\Fields\GroupField;
 use App\Cms\Fields\LinkField;
 use App\Cms\Fields\ListField;
@@ -40,12 +39,14 @@ final class Operations
     ];
 
     /**
-     * @param  Closure(string): ?string|null  $fileKind  the kind of a file of Pictures & files (image, svg, pdf,
-     *                                                   video), or null when there is no such file
+     * @param  Closure(list<string>): array<string, string>|null  $fileKinds  the kind of each given file of Pictures &
+     *                                                                        files that exists (image, svg, pdf,
+     *                                                                        video), by id; a file that is not there is
+     *                                                                        left out. Without it files are not checked.
      */
     public function __construct(
         private readonly DocumentType $type,
-        private readonly ?Closure $fileKind = null,
+        private readonly ?Closure $fileKinds = null,
     ) {}
 
     /**
@@ -159,6 +160,10 @@ final class Operations
             }
         }
 
+        if (($message = $this->newFileProblem($content, $changed)) !== null) {
+            return Applied::problem(['reason' => 'refused', 'message' => $message]);
+        }
+
         return new Applied($changed, $inverse);
     }
 
@@ -185,7 +190,6 @@ final class Operations
             throw OperationProblem::changed($current);
         }
 
-        $this->checkFiles($field, $value);
         $inverse = ['type' => 'set', 'path' => $path, 'value' => $from, 'from' => $value];
 
         return $value;
@@ -422,25 +426,33 @@ final class Operations
         return $value === '' || ($toggle && $value === false) ? null : $value;
     }
 
-    /** A picture or file must be in Pictures & files, and of a kind the field takes. */
-    private function checkFiles(?Field $field, mixed $value): void
+    /**
+     * A picture or file must be in Pictures & files, and of a kind its place takes. Looked at once the change is made, for
+     * the references the change brought in, wherever it is: the whole picture, only its file, a link's target, or a card
+     * with a picture that is inserted. That way every way of making a change is judged the same. What the draft already
+     * held is left alone, so an old bad reference does not stop somebody from editing the words beside it (Publish does
+     * not let it go live). One lookup, and none when no reference is new.
+     *
+     * @param  array<array-key, mixed>  $before
+     * @param  array<array-key, mixed>  $after
+     */
+    private function newFileProblem(array $before, array $after): ?string
     {
-        if ($this->fileKind === null || $value === null) {
-            return;
+        if ($this->fileKinds === null) {
+            return null;
         }
 
-        [$id, $accepts] = match (true) {
-            $field instanceof PictureField => [is_array($value) ? ($value['file'] ?? null) : null, ['image']],
-            $field instanceof FileField => [$value, $field->acceptedKinds()],
-            $field instanceof LinkField => [is_array($value) && is_array($value['to'] ?? null) ? ($value['to']['file'] ?? null) : null, ['image', 'svg', 'pdf', 'video']],
-            default => [null, []],
-        };
-
-        if (is_string($id) && Ids::isValid($id) && ! in_array(($this->fileKind)($id), $accepts, true)) {
-            throw OperationProblem::refused($field instanceof PictureField
-                ? 'Choose a picture of Pictures & files.'
-                : 'Choose a file of Pictures & files that fits here.');
+        $held = [];
+        foreach (FileReferences::in($this->type, $before) as $reference) {
+            $held[$reference['path'].' '.$reference['id']] = true;
         }
+
+        $brought = array_values(array_filter(
+            FileReferences::in($this->type, $after),
+            fn (array $reference): bool => ! isset($held[$reference['path'].' '.$reference['id']]),
+        ));
+
+        return FileReferences::problems($brought, $this->fileKinds)[0]->message ?? null;
     }
 
     /**

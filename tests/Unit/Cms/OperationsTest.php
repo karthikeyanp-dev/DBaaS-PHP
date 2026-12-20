@@ -21,9 +21,23 @@ function aPage(): array
     ]);
 }
 
-function ops(?Closure $fileKind = null): Operations
+function ops(?Closure $fileKinds = null): Operations
 {
-    return new Operations(Documents::get('page'), $fileKind);
+    return new Operations(Documents::get('page'), $fileKinds);
+}
+
+/**
+ * The lookup of file kinds that SaveDraft gives the operations, from a list in the test, counting its calls.
+ *
+ * @param  array<string, string>  $kinds  file id => kind; an id that is not here is a file that does not exist
+ */
+function kindsFrom(array $kinds, int &$lookups = 0): Closure
+{
+    return function (array $ids) use ($kinds, &$lookups): array {
+        $lookups++;
+
+        return array_intersect_key($kinds, array_flip($ids));
+    };
 }
 
 function cards(array $page): array
@@ -166,8 +180,7 @@ it('keeps lists and sections inside their limits', function () {
 it('takes a picture only from Pictures & files', function () {
     $picture = Ids::new();
     $pdf = Ids::new();
-    $kinds = [$picture => 'image', $pdf => 'pdf'];
-    $operations = ops(fn (string $id) => $kinds[$id] ?? null);
+    $operations = ops(kindsFrom([$picture => 'image', $pdf => 'pdf']));
     $page = aPage();
     $page['hero']['beside'] = 'image';
 
@@ -176,6 +189,63 @@ it('takes a picture only from Pictures & files', function () {
         ->toBe(['reason' => 'refused', 'message' => 'Choose a picture of Pictures & files.'])
         ->and($operations->apply($page, ['type' => 'set', 'path' => ['hero', 'image'], 'value' => ['file' => Ids::new()], 'from' => null])->problem)
         ->toBe(['reason' => 'refused', 'message' => 'Choose a picture of Pictures & files.']);
+});
+
+/** A page whose hero shows a picture, with the ids of a picture, a PDF, a video and a file that is not there. */
+function aPageWithPictures(): array
+{
+    $files = ['picture' => Ids::new(), 'other' => Ids::new(), 'pdf' => Ids::new(), 'video' => Ids::new(), 'gone' => Ids::new()];
+    $page = aPage();
+    $page['hero']['beside'] = 'image';
+    $page['hero']['image'] = ['file' => $files['picture'], 'alt' => 'Servers'];
+
+    return [$page, $files, [$files['picture'] => 'image', $files['other'] => 'image', $files['pdf'] => 'pdf', $files['video'] => 'video']];
+}
+
+it('takes a picture or file only from Pictures & files, however the change is made', function (Closure $operation, ?string $message) {
+    [$page, $files, $kinds] = aPageWithPictures();
+    $buttonId = $page['hero']['buttons'][0]['id'];
+
+    $problem = ops(kindsFrom($kinds))->apply($page, $operation($files, $buttonId, $page))->problem;
+
+    expect($problem)->toBe($message === null ? null : ['reason' => 'refused', 'message' => $message]);
+})->with([
+    'the whole picture, a PDF' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'image'], 'value' => ['file' => $f['pdf']], 'from' => ['file' => $f['picture'], 'alt' => 'Servers']], 'Choose a picture of Pictures & files.'],
+    'only the picture\'s file, a PDF' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $f['pdf'], 'from' => $f['picture']], 'Choose a picture of Pictures & files.'],
+    'only the picture\'s file, a video' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $f['video'], 'from' => $f['picture']], 'Choose a picture of Pictures & files.'],
+    'only the picture\'s file, one that is not there' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $f['gone'], 'from' => $f['picture']], 'Choose a picture of Pictures & files.'],
+    'only the picture\'s file, another picture' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $f['other'], 'from' => $f['picture']], null],
+    'a file field, a picture where a video goes' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'video'], 'value' => $f['picture'], 'from' => null], 'Choose a file of Pictures & files that fits here.'],
+    'a file field, a video' => [fn (array $f) => ['type' => 'set', 'path' => ['hero', 'video'], 'value' => $f['video'], 'from' => null], null],
+    'a link\'s target, a file that is not there' => [fn (array $f, string $button) => ['type' => 'set', 'path' => ['hero', 'buttons', $button, 'link', 'to'], 'value' => ['file' => $f['gone']], 'from' => '#services'], 'Choose a file of Pictures & files that fits here.'],
+    'a link\'s target, a PDF' => [fn (array $f, string $button) => ['type' => 'set', 'path' => ['hero', 'buttons', $button, 'link', 'to'], 'value' => ['file' => $f['pdf']], 'from' => '#services'], null],
+    'a section inserted with a picture that is a PDF' => [fn (array $f) => ['type' => 'insert', 'path' => ['sections'], 'item' => Sections::get('cta')->create(['variant' => 'panel', 'image' => ['file' => $f['pdf']]]), 'after' => null], 'Choose a picture of Pictures & files.'],
+    'a section inserted with a picture' => [fn (array $f) => ['type' => 'insert', 'path' => ['sections'], 'item' => Sections::get('cta')->create(['variant' => 'panel', 'image' => ['file' => $f['picture']]]), 'after' => null], null],
+]);
+
+it('looks files up once for what a change brings in, and not at all for anything else', function () {
+    [$page, $files, $kinds] = aPageWithPictures();
+    $lookups = 0;
+    $operations = ops(kindsFrom($kinds, $lookups));
+
+    // Words, and moving a card, bring in no file.
+    $operations->apply($page, ['type' => 'set', 'path' => ['hero', 'heading'], 'value' => 'Hello', 'from' => 'Tech powerhouse.']);
+    $operations->apply($page, ['type' => 'set', 'path' => ['hero', 'image', 'alt'], 'value' => 'Racks', 'from' => 'Servers']);
+    expect($lookups)->toBe(0);
+
+    // A picture does, with one lookup.
+    $operations->apply($page, ['type' => 'set', 'path' => ['hero', 'image', 'file'], 'value' => $files['other'], 'from' => $files['picture']]);
+    expect($lookups)->toBe(1);
+});
+
+it('does not stop somebody editing the words beside a bad reference that is already in the draft', function () {
+    [$page, $files, $kinds] = aPageWithPictures();
+    $page['hero']['image']['file'] = $files['gone'];
+
+    $applied = ops(kindsFrom($kinds))->apply($page, ['type' => 'set', 'path' => ['hero', 'heading'], 'value' => 'Hello', 'from' => 'Tech powerhouse.']);
+
+    // Publish is where it is refused (GoLiveTest), so it cannot go live.
+    expect($applied->problem)->toBeNull()->and($applied->content['hero']['heading'])->toBe('Hello');
 });
 
 it('applies a batch, leaving out what cannot be applied', function () {

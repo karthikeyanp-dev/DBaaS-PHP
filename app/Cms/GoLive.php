@@ -68,7 +68,7 @@ final class GoLive
 
                 $problems = [];
                 foreach ($documents as $document) {
-                    $found = $document->type()->check($document->draft, Check::Publish);
+                    $found = self::problemsOf($document);
                     if ($found !== []) {
                         $problems[$document->id] = array_map(fn (Problem $problem): array => ['path' => $problem->path, 'message' => $problem->message], $found);
                     }
@@ -91,6 +91,23 @@ final class GoLive
         }
 
         return ['published' => true, 'documents' => $documents, 'milliseconds' => $milliseconds()];
+    }
+
+    /**
+     * What stops a draft from going live. Besides what is missing: every picture and file the draft points at must be in
+     * Pictures & files and of a kind its place takes, however it got there, or a picture would vanish from the live page.
+     * The Publish window lists the same problems (EditorController::changes), so it never offers what Publish refuses.
+     *
+     * @return list<Problem>
+     */
+    public static function problemsOf(Document $document): array
+    {
+        $type = $document->type();
+
+        return [
+            ...$type->check($document->draft, Check::Publish),
+            ...FileReferences::problems(FileReferences::in($type, $document->draft), FileReferences::kindsOf(...)),
+        ];
     }
 
     private function publishOne(Document $document, ?User $by, string $reason): void

@@ -9,6 +9,7 @@ use App\Media\RefusedFile;
 use App\Models\Media;
 use App\Models\MediaVersion;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Tests\Support\MediaFiles;
 
@@ -146,6 +147,54 @@ it('stores the same file only once', function () {
         ->and($second->media->alt)->toBe('First')
         ->and(Media::query()->count())->toBe(1)
         ->and(MediaVersion::query()->count())->toBe(1);
+});
+
+it('makes an upload of the same bytes wait for the one in progress, and says so in words when it cannot', function () {
+    config(['media.lock_wait' => 0]);
+    $bytes = MediaFiles::png(300, 100);
+
+    // Another request is in the middle of storing these very bytes.
+    $theirs = Cache::lock('media-upload:'.hash('sha256', $bytes), 60);
+    expect($theirs->get())->toBeTrue();
+
+    expect(fn () => storeFile('mine.png', $bytes))
+        ->toThrow(RefusedFile::class, 'This file is being uploaded just now.');
+    expect(Media::query()->count())->toBe(0);
+
+    // A different file does not wait for it.
+    expect(storeFile('other.png', MediaFiles::png(120, 80))->id)->not->toBeNull();
+
+    // When the other request is done, the same bytes go through.
+    $theirs->release();
+    expect(storeFile('mine.png', $bytes)->id)->not->toBeNull()
+        ->and(Media::query()->count())->toBe(2);
+});
+
+it('lets go of the lock when the upload succeeds, is found already there, or is refused', function () {
+    config(['media.lock_wait' => 0]);
+
+    $isFree = function (string $bytes): bool {
+        $lock = Cache::lock('media-upload:'.hash('sha256', $bytes), 5);
+
+        if (! $lock->get()) {
+            return false;
+        }
+
+        $lock->release();
+
+        return true;
+    };
+
+    $png = MediaFiles::png(300, 100);
+    storeFile('a.png', $png);
+    expect($isFree($png))->toBeTrue('after a success');
+
+    storeFile('b.png', $png);
+    expect($isFree($png))->toBeTrue('after finding it already there');
+
+    $moving = MediaFiles::movingGif();
+    expect(fn () => storeFile('moving.gif', $moving))->toThrow(RefusedFile::class);
+    expect($isFree($moving))->toBeTrue('after a refusal');
 });
 
 it('names the extension after the content, and gives nameless files a plain name', function () {

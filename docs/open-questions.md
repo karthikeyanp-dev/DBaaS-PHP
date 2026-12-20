@@ -18,13 +18,15 @@ Phase 2. Arwin confirms or changes them.
   *Arwin · 21 Dec 2026 (now).*
 - [ ] **Permission for the hosting trial** on their account (`deploy/trial/README.md`), and a cPanel login or someone who can
   upload the files and add the cron jobs. A test cPanel account first, if access takes time (provisional evidence only).
-  *Arwin, with the client · 21 Dec 2026. Phase 2 was built on the developer computer ahead of the trial (Arwin, 20 Dec
-  2026); it is not done, and Phase 3 does not start, until the trial has passed and Phase 2 has been tried there (4 Jan
-  2027).*
+  *Arwin, with the client · 21 Dec 2026. Phase 2 was built on the developer computer ahead of the trial, and Phase 3 is
+  being built there too (Arwin, 20 Dec 2026); neither is done until the trial has passed and both have been tried there
+  (4 Jan 2027).*
 - [ ] **From the host,** for the trial: PHP versions in MultiPHP; GD with WebP; the MySQL or MariaDB version, and written patch
   cover if it is past its end of life (MySQL 8.0 since April 2026, MariaDB 10.6 from July 2026); how often cron may run;
   whether cron's PHP may use `proc_open` and has `mysqldump`; whether outside SMTP servers can be reached ("SMTP
-  Restrictions"); Terminal; Git Version Control; disk and memory limits; Apache or LiteSpeed; a staging subdomain.
+  Restrictions"); Terminal; Git Version Control; disk and memory limits (the trial measures the real peak of a backup, about
+  three times its test files); Apache or LiteSpeed; whether PHP can send the answer before it finishes (PHP-FPM or
+  LiteSpeed: the password-reset email is sent after the answer, and `server-check` reports it); a staging subdomain.
   *Client (asks the host) · 4 Jan 2027, before Phase 2.*
 - [ ] **Off-server backup destination** (FTP or SFTP to another host, or S3-compatible storage such as Cloudflare R2 or
   Backblaze B2), and who pays for it (often free at this size). Then the one Flysystem adapter for it, which the plan says to
@@ -47,13 +49,15 @@ Phase 2. Arwin confirms or changes them.
 - [ ] **Privacy:** how long to keep enquiries and CVs before they are deleted (BRD BAQ-10), and that deleted ones stay in
   backups for up to 30 days. Both go into the privacy policy. Until it is decided, admins delete them by hand and nothing goes
   by itself. *Client · 3 Feb 2027, before Phase 6.*
-- [ ] **Phase 1 on the host:** run the tests there, measure the largest picture GD can resize in the host's memory, check the
+- [ ] **Phase 1 on the host:** run the tests there, measure the largest picture GD can resize in the host's memory (also a
+  24-megapixel photo taken upside down and one taken on its side, which GD turns), check the
   rules of `media/.htaccess` on its Apache or LiteSpeed (cache, `nosniff`, no listings, no scripts) and upload a 50 MB
   video through the real screen. Also whether its GD reads AVIF (without it AVIF uploads are refused with a message).
   *Developer, with the trial's access · 4 Jan 2027.*
 - [ ] **Phase 2 on the host:** run the tests there; publish from the editor and measure the time until a visitor sees the
   change; check that the page cache's `.htaccess` rules serve finished pages on its Apache or LiteSpeed (and refuse
-  `/page-cache/` itself); and see whether autosave feels quick on shared hosting. On the developer computer a publish takes
+  `/page-cache/` itself); ask for a password reset and see the email arrive within seconds, with no queue worker; and see
+  whether autosave feels quick on shared hosting. On the developer computer a publish takes
   about 0.2 seconds and a cached page about 5 milliseconds. *Developer, with the trial's access · 4 Jan 2027.*
 - [ ] **Which PHP version the website will run on the host** (8.3 or 8.4). `composer.json` pins 8.3.0 until we know, and the
   Docker image follows it. *Developer, from the trial · 4 Jan 2027.*

@@ -22,6 +22,9 @@ class DatabaseSeeder extends Seeder
         // The admin sets up an authenticator app at the first sign-in, as on the host.
         $this->person('Local Admin', 'admin@dbaas.test', 'local-admin-password', Role::Admin);
         $this->person('Local Editor', 'editor@dbaas.test', 'local-editor-password', Role::Editor);
+        // Only the password-reset browser test uses this person: a reset signs a person out everywhere, which would
+        // end the local editor's session in the middle of another test.
+        $this->person('Reset Tester', 'reset-tester@dbaas.test', 'local-reset-tester-password', Role::Editor);
     }
 
     private function person(string $name, string $email, string $password, Role $role): void

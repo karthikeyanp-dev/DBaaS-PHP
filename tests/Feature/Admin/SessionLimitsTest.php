@@ -1,18 +1,23 @@
 <?php
 
 use App\Auth\CodeStep;
+use App\Auth\ResetPasswordNotification;
 use App\Auth\SignInLimits;
 use App\Filament\Auth\RequestReset;
 use App\Filament\Auth\SignIn;
 use App\Http\Middleware\EndStaleSessions;
 use App\Http\Middleware\RequireFinishedCode;
 use App\Models\User;
-use Filament\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Filament\Auth\Pages\PasswordReset\ResetPassword;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +25,9 @@ use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
+use Symfony\Component\Mime\Email;
 
 /*
 | Limits on top of Filament's sign-in (docs/decisions.md, "Sign-in and people"; BUILD-PLAN.md, "Security").
@@ -28,6 +36,25 @@ use PragmaRX\Google2FA\Google2FA;
 beforeEach(function () {
     Filament::setCurrentPanel('admin');
 });
+
+/** What the mailer has been given: phpunit.xml sends mail to the array mailer. */
+function mailSent(): Collection
+{
+    return Mail::mailer('array')->getSymfonyTransport()->messages();
+}
+
+/**
+ * The email and the token in the link of a reset email: what the page behind the link is opened with.
+ *
+ * @return array{email: string, token: string}
+ */
+function resetLinkOf(Email $email): array
+{
+    preg_match('~https?://\S+/password-reset/reset\?[^\s<>"\')]+~', (string) $email->getTextBody(), $found);
+    parse_str((string) parse_url(html_entity_decode($found[0] ?? ''), PHP_URL_QUERY), $query);
+
+    return ['email' => (string) ($query['email'] ?? ''), 'token' => (string) ($query['token'] ?? '')];
+}
 
 function signInAs(User $person, string $password): Testable
 {
@@ -177,6 +204,100 @@ describe('password reset', function () {
             ->assertNotified(__(Password::RESET_LINK_SENT));
 
         Notification::assertNothingSent();
+    });
+
+    // These tests do not fake notifications: the email goes through the mailer the way it does for a person, with the
+    // site's own queue setting (the database, which nothing runs on a shared host).
+    it('sends the reset email after the page has answered, with no queue worker', function () {
+        config(['queue.default' => 'database']);
+        $editor = User::factory()->editor()->create();
+
+        Livewire::test(RequestReset::class)
+            ->set('data.email', $editor->email)
+            ->call('request')
+            ->assertNotified(__(Password::RESET_LINK_SENT));
+
+        // Not in the way of the answer, and not waiting in a queue for a worker that is not there.
+        expect(mailSent())->toHaveCount(0)
+            ->and(DB::table('jobs')->count())->toBe(0);
+
+        app(DeferredCallbackCollection::class)->invoke();
+
+        $email = mailSent()->sole()->getOriginalMessage();
+        expect($email->getTo()[0]->getAddress())->toBe($editor->email)
+            ->and(resetLinkOf($email)['email'])->toBe($editor->email)
+            ->and(resetLinkOf($email)['token'])->not->toBe('')
+            ->and(DB::table('jobs')->count())->toBe(0);
+    });
+
+    it('sends no email at all for an address nobody has, and answers the same', function () {
+        config(['queue.default' => 'database']);
+
+        Livewire::test(RequestReset::class)
+            ->set('data.email', 'nobody@example.com')
+            ->call('request')
+            ->assertNotified(__(Password::RESET_LINK_SENT));
+
+        app(DeferredCallbackCollection::class)->invoke();
+
+        expect(mailSent())->toHaveCount(0)->and(DB::table('jobs')->count())->toBe(0);
+    });
+
+    it('takes a person from the email to a new password: the link works once, and every session ends', function () {
+        config(['queue.default' => 'database']);
+        $editor = User::factory()->editor()->create();
+        DB::table('sessions')->insert([
+            ['id' => Str::random(40), 'user_id' => $editor->id, 'payload' => '', 'last_activity' => now()->getTimestamp()],
+            ['id' => Str::random(40), 'user_id' => $editor->id, 'payload' => '', 'last_activity' => now()->getTimestamp()],
+        ]);
+
+        Livewire::test(RequestReset::class)->set('data.email', $editor->email)->call('request');
+        app(DeferredCallbackCollection::class)->invoke();
+
+        // What the link in the email opens: the page that sets the new password.
+        $link = resetLinkOf(mailSent()->sole()->getOriginalMessage());
+        $reset = fn (string $password) => Livewire::test(ResetPassword::class, $link)
+            ->set('password', $password)
+            ->set('passwordConfirmation', $password)
+            ->call('resetPassword');
+
+        $reset('a new long password')->assertHasNoErrors();
+
+        expect(Hash::check('a new long password', (string) $editor->fresh()?->password))->toBeTrue()
+            ->and(DB::table('sessions')->where('user_id', $editor->id)->count())->toBe(0);
+
+        // The same link a second time changes nothing.
+        $reset('somebody else, using the link again');
+
+        expect(Hash::check('a new long password', (string) $editor->fresh()?->password))->toBeTrue()
+            ->and(Hash::check('somebody else, using the link again', (string) $editor->fresh()?->password))->toBeFalse();
+    });
+
+    it('keeps the answer the same, and reports the failure, when the email cannot be sent', function () {
+        config(['queue.default' => 'database', 'mail.default' => 'unreachable', 'mail.mailers.unreachable' => ['transport' => 'unreachable']]);
+        Mail::extend('unreachable', fn () => new class extends AbstractTransport
+        {
+            protected function doSend(SentMessage $message): void
+            {
+                throw new RuntimeException('The mail server is not there.');
+            }
+
+            public function __toString(): string
+            {
+                return 'unreachable://';
+            }
+        });
+        Exceptions::fake();
+        $editor = User::factory()->editor()->create();
+
+        Livewire::test(RequestReset::class)
+            ->set('data.email', $editor->email)
+            ->call('request')
+            ->assertNotified(__(Password::RESET_LINK_SENT));
+
+        app(DeferredCallbackCollection::class)->invoke();
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'The mail server is not there.');
     });
 
     it('makes links that work once, for 60 minutes', function () {

@@ -66,7 +66,7 @@ final class PictureMaker
             throw new RefusedFile(self::TOO_TALL);
         }
 
-        if (! self::fitsInMemory($width, $height, $top)) {
+        if (! self::fitsInMemory($width, $height, $top, self::turns($orientation))) {
             throw new RefusedFile(self::TOO_LARGE);
         }
 
@@ -76,13 +76,22 @@ final class PictureMaker
             throw new RefusedFile(self::MOVING);
         }
 
+        // What the file says it is, as it is stored: on its side for 5 to 8.
+        if ($image->width() !== $size[0] || $image->height() !== $size[1]) {
+            throw new RefusedFile(self::DAMAGED);
+        }
+
+        // Made no larger than the largest width before it is turned. GD turns a picture by holding it three times over
+        // (the picture, a turned copy and a copy of that), so turning a 24-megapixel photo first needs more than
+        // 256 MB; turning the 4-megapixel picture that is left needs 50. The result is the same either way: the stored
+        // height of a photo on its side becomes its upright width.
+        if ($top < $width) {
+            $orientation >= 5 ? $image->scaleDown(height: $top) : $image->scaleDown(width: $top);
+        }
+
         if ($orientation > 1) {
             $image->setExif(new Collection(['IFD0' => ['Orientation' => $orientation]]));
             $image->orient();
-        }
-
-        if ($image->width() !== $width || $image->height() !== $height) {
-            throw new RefusedFile(self::DAMAGED);
         }
 
         $quality = $type->drawing ? 90 : 80;
@@ -130,8 +139,12 @@ final class PictureMaker
     /**
      * GD keeps 4 bytes a pixel: the decoded picture, its largest WebP width, and the encoder's copy of that width
      * (measured in docs/decisions.md). A tall picture can need more than its megapixels suggest.
+     *
+     * A photo that has to be turned (orientation 3 to 8) also costs three copies of the picture as it is when it is
+     * turned: the largest width when the picture is wider than that, otherwise the decoded picture itself. Mirroring
+     * alone (2) is done in place.
      */
-    public static function fitsInMemory(int $width, int $height, int $top): bool
+    public static function fitsInMemory(int $width, int $height, int $top, bool $turns = false): bool
     {
         $limit = self::bytes((string) ini_get('memory_limit'));
 
@@ -140,9 +153,22 @@ final class PictureMaker
         }
 
         $topHeight = (int) ceil($height * $top / $width);
-        $needed = 4 * $width * $height + ($top < $width ? 8 : 4) * $top * $topHeight;
+        $decoded = 4 * $width * $height;
+        $largest = 4 * $top * $topHeight;
+
+        $needed = $decoded + ($top < $width ? 8 : 4) * $top * $topHeight;
+
+        if ($turns) {
+            $needed = max($needed, 3 * ($top < $width ? $largest : $decoded));
+        }
 
         return memory_get_usage(true) + (int) ($needed * 1.05) + 4 * 1024 * 1024 <= $limit;
+    }
+
+    /** Orientations 3 to 8 turn the picture (GD copies it three times); 2 only mirrors it. */
+    private static function turns(int $orientation): bool
+    {
+        return $orientation >= 3;
     }
 
     private static function bytes(string $value): int

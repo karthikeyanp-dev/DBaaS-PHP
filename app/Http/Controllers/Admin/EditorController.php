@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Cms\Changes;
-use App\Cms\Check;
 use App\Cms\Draw;
 use App\Cms\GoLive;
 use App\Cms\Icons;
@@ -163,7 +162,7 @@ final class EditorController extends Controller
                 'changes' => Changes::between($document->type(), $document->published, $document->draft),
                 'problems' => array_map(
                     fn (Problem $problem): array => ['path' => $problem->path, 'message' => $problem->message],
-                    $document->type()->check($document->draft, Check::Publish),
+                    GoLive::problemsOf($document),
                 ),
             ])->all(),
         ]);
