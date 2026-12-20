@@ -469,6 +469,20 @@ not done until the site has been tried on the host.
   every file it loads on each request), not the page code; the hosting trial measures the real figure. The address test
   asks for six pages at a time, and the width checks after it read the kept pages.
 
+## 21 Dec 2026: Phase 4, forms, enquiries and site features (on the developer computer, before the trial)
+
+### Answers at the start (Arwin)
+
+- **Phase 3 was approved** at review, as built and recorded above. It is still not done until it is tried on the host.
+- **The hosting trial has not run** on the client's account. Phases 1 to 4 wait for it.
+- **Phase 4 is built on the developer computer first,** in Docker with Mailpit for email, as Phases 2 and 3 were. It is done
+  only when all four forms work on the staging host, from the visitor to the inbox and the Enquiries list.
+- **Downloads:** `@axe-core/playwright` (in the plan's table) may be added for the accessibility scan. `@lhci/cli` may not
+  be added for now, so Lighthouse is not part of Phase 4's checks; the speed limits wait for a later answer. The browser
+  tests do not load Cloudflare's Turnstile script (not even with its published test keys): Turnstile is tested on the
+  server with a stand-in for Cloudflare's answer, and the browser tests run without keys, where the check is skipped
+  outside production.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

@@ -99,6 +99,12 @@ Phase 2. Arwin confirms or changes them.
 - [ ] **Cloudflare's Turnstile Privacy Addendum** (https://www.cloudflare.com/turnstile-privacy-policy/) must be mentioned in
   the privacy policy of a site that uses invisible Turnstile. Please approve a sentence. *Arwin, with the client · 15 Feb 2027,
   before the switch.*
+- [ ] **Lighthouse CI (`@lhci/cli`)** for the speed, accessibility and SEO scores. Not agreed on 21 Dec 2026, so Phase 4
+  has no Lighthouse check; it uses the Chromium already here (tens of MB of npm packages). Needed for the launch scores.
+  *Arwin · 9 Feb 2027, rehearsal on staging (Phase 7a).*
+- [ ] **Turnstile in the browser tests:** loading Cloudflare's script with its published test keys was not agreed on 21 Dec
+  2026, so the browser tests run without keys and Turnstile is tested on the server only. It is first seen working in a
+  browser on staging with the client's keys. *Arwin · 18 Jan 2027, staging (Phase 4).*
 - [ ] **Accessibility:** a check by a person with a screen reader (NVDA or VoiceOver). Automated tests find only part of the
   problems. *Arwin · 9 Feb 2027, rehearsal on staging.*
 - [ ] **Real devices:** a mid-range Android phone, an iPhone and an iPad, upright and sideways, and Safari on a Mac.
