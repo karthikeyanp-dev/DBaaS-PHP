@@ -5,29 +5,29 @@ namespace App\Cms;
 use App\Cms\Fields\GroupField;
 use App\Cms\Fields\LinkField;
 use App\Cms\Fields\ListField;
+use App\Cms\Fields\LongTextField;
 use App\Cms\Fields\ParagraphField;
 use App\Cms\Fields\SectionField;
 use App\Cms\Fields\SectionsField;
 use App\Cms\Fields\TextField;
 
 /**
- * The text of a document that visitors can read, for search (docs/site-behaviour.md, "Search"): the words of its fields
- * and of its links, in order, from the definition. Settings of sections (such as anchors) and everything hidden are left
- * out. Long text, services, certificates and vacancies are added with their kinds in Phases 3 and 5.
+ * The text of a document that visitors can read on its page, for search (docs/site-behaviour.md, "Search"): the words of
+ * its fields, long text included, and of its links, in order, from the definition. Settings of sections (such as anchors)
+ * and everything hidden are left out, and so are the title (search keeps it apart), the words for search engines and the
+ * words a service shows on its cards on other pages. The vacancies and certificates a page shows are added when it is
+ * searched (Phase 4), so that a closed role is gone at once.
  */
 final class SearchText
 {
+    /** Fields of a document whose words are not read on its own page, or are kept apart. */
+    private const array LEFT_OUT = ['title', 'seo', 'cardTitle', 'cardSummary'];
+
     /** @param  array<array-key, mixed>  $content */
     public static function of(DocumentType $type, array $content): string
     {
-        $fields = $type->all();
         $words = [];
-
-        foreach (['hero', 'sections'] as $name) {
-            if (isset($fields[$name], $content[$name])) {
-                self::collect([$name => $fields[$name]], [$name => $content[$name]], $words);
-            }
-        }
+        self::collect(array_diff_key($type->all(), array_flip(self::LEFT_OUT)), $content, $words);
 
         return trim(preg_replace('/\s+/u', ' ', implode("\n", $words)) ?? '');
     }
@@ -44,6 +44,7 @@ final class SearchText
 
             match (true) {
                 $field instanceof TextField, $field instanceof ParagraphField => is_string($value) && trim($value) !== '' ? $words[] = $value : null,
+                $field instanceof LongTextField => $words[] = RichText::plainText($value),
                 $field instanceof LinkField => is_array($value) && is_string($value['label'] ?? null) ? $words[] = $value['label'] : null,
                 $field instanceof GroupField => is_array($value) ? self::collect($field->fields, $value, $words) : null,
                 $field instanceof SectionField => is_array($value) ? self::collect($field->section->fieldsOnly(), $value, $words) : null,

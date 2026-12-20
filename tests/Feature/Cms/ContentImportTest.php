@@ -76,7 +76,10 @@ it('fills an empty site with all the prepared content, live, once', function () 
         ->and($addresses)->toContain('home', 'Software-services', 'it-services', 'gdpr-policy')
         ->and($addresses)->not->toContain('software-services')
         ->and(Document::query()->whereIn('kind', ['site', 'menu', 'wording', 'recipients'])->whereNotNull('live_slug')->count())->toBe(0)
-        ->and(DB::table('search_index')->count())->toBe(42);
+        ->and(DB::table('search_index')->count())->toBe(42)
+        ->and(DB::table('search_index')->where('body', '')->pluck('slug')->all())->toBe([])
+        // A policy is found by the words of its text, which is long text.
+        ->and(DB::table('search_index')->where('slug', 'privacy-policy')->value('body'))->toContain('Cookies are small text files stored on your computer');
 
     // The lists, in their order, with the certificate PDF in the private store and not among the public files.
     expect(Vacancy::query()->shown()->pluck('key')->all())->toBe(collect(json_decode((string) file_get_contents(base_path('content/site-content.json')), true)['vacancies'])->sortBy('sortOrder')->pluck('slug')->values()->all())
