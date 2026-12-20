@@ -10,10 +10,11 @@ namespace App\Cms;
  * A field: kind (line, select, message, file, choices, tick), name, label, required, and by kind: type and autocomplete
  * of a line, max, first (the first line of a drop-down), options (value and label), several and look of choices
  * (grid, row or pills), hint, marked (a file that says it may be left empty), means of a tick box (consent or
- * accuracy) and half (may stand next to another field).
+ * accuracy), half (may stand next to another field), requiredWith (needed when another field's answer holds a word,
+ * such as the phone for "WhatsApp") and mayBeGone (a role that may have closed since the page was drawn).
  *
  * @phpstan-type Option array{value: string, label: string}
- * @phpstan-type FormField array{kind: string, name: string, label: string, required: bool, type?: string, autocomplete?: string, max?: int, first?: string, options?: list<Option>, several?: bool, look?: string, hint?: string, marked?: bool, means?: string, half?: bool}
+ * @phpstan-type FormField array{kind: string, name: string, label: string, required: bool, type?: string, autocomplete?: string, max?: int, first?: string, options?: list<Option>, several?: bool, look?: string, hint?: string, marked?: bool, means?: string, half?: bool, requiredWith?: array{field: string, word: string}, mayBeGone?: bool}
  */
 final class FormFields
 {
@@ -24,9 +25,11 @@ final class FormFields
      * @param  list<array{title: string}>  $services  the published services, in their order
      * @param  list<array{title: string, subtitle?: string|null, kind?: string|null}>  $certificates  the live certificates
      * @param  list<array{key: string, title: string}>  $vacancies  the open vacancies
+     * @param  bool  $taking  for checking what was sent: a field whose choices may have gone since the page was drawn,
+     *                        the role, stays even when none is left, so that a role that closed is still taken
      * @return list<FormField>
      */
-    public static function of(string $type, string $consentLabel, array $wording, array $services, array $certificates, array $vacancies): array
+    public static function of(string $type, string $consentLabel, array $wording, array $services, array $certificates, array $vacancies, bool $taking = false): array
     {
         $forms = self::group($wording, 'forms');
         $fields = match ($type) {
@@ -41,7 +44,7 @@ final class FormFields
         }
 
         return array_values(array_filter($fields, fn (array $field): bool => trim($field['label']) !== ''
-            && (! in_array($field['kind'], ['select', 'choices'], true) || ($field['options'] ?? []) !== [])));
+            && (! in_array($field['kind'], ['select', 'choices'], true) || ($field['options'] ?? []) !== [] || ($taking && ($field['mayBeGone'] ?? false)))));
     }
 
     /**
@@ -127,7 +130,8 @@ final class FormFields
         return [
             self::line('fullName', self::text($labels, 'fullName'), 120, 'name', true),
             self::line('email', self::text($labels, 'workEmail'), 254, 'email', true, 'email'),
-            self::line('phone', self::text($labels, 'phone'), 30, 'tel', false, 'tel'),
+            // Needed only to answer by WhatsApp (docs/site-behaviour.md, "Fields").
+            [...self::line('phone', self::text($labels, 'phone'), 30, 'tel', false, 'tel'), 'requiredWith' => ['field' => 'delivery', 'word' => 'WhatsApp']],
             self::line('organisation', self::text($labels, 'organisation'), 150, 'organization', true),
             ['kind' => 'select', 'name' => 'industry', 'label' => self::text($labels, 'industry'), 'required' => true, 'half' => true,
                 'first' => $first, 'options' => self::options($labels, 'industryOptions')],
@@ -156,7 +160,7 @@ final class FormFields
             self::line('fullName', self::text($labels, 'fullName'), 120, 'name', true),
             self::line('email', self::text($labels, 'email'), 254, 'email', true, 'email'),
             ['kind' => 'select', 'name' => 'role', 'label' => self::text($labels, 'role'), 'required' => false,
-                'first' => self::text($labels, 'roleAny'),
+                'first' => self::text($labels, 'roleAny'), 'mayBeGone' => true,
                 'options' => array_map(fn (array $vacancy): array => ['value' => $vacancy['key'], 'label' => $vacancy['title']], $vacancies)],
             ['kind' => 'choices', 'name' => 'expertise', 'label' => self::text($labels, 'expertise'), 'required' => false,
                 'several' => true, 'look' => 'pills', 'options' => self::options($labels, 'expertiseOptions')],

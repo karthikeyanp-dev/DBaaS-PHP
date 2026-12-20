@@ -108,5 +108,7 @@ it('leaves out a field without a label and a choice without options', function (
         ->and(fieldNamed($fields, 'country'))->toBeNull()
         // "Other" is still a choice when no service is published.
         ->and(array_column(fieldNamed($fields, 'service')['options'], 'label'))->toBe(['Other'])
-        ->and(fieldNamed($cv, 'role'))->toBeNull();
+        ->and(fieldNamed($cv, 'role'))->toBeNull()
+        // To check a form, the role stays: one that closed since the page was drawn is still taken.
+        ->and(fieldNamed(FormFields::of('cv', '', formWording(), [], [], [], taking: true), 'role'))->toMatchArray(['options' => [], 'mayBeGone' => true]);
 });

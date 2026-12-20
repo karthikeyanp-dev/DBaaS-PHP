@@ -2,7 +2,8 @@
 
 namespace App\Cms;
 
-use App\Models\Certificate;
+use App\Forms\FormSources;
+use App\Forms\Turnstile;
 use App\Models\Document;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
@@ -29,10 +30,15 @@ final class Draw
      * A whole page for visitors (from what is published) or for the editor (from the draft).
      *
      * @param  array<string, mixed>|null  $edit  ['document' => id] in the editor, null for visitors
+     * @param  array<string, mixed>|null  $form  what a form sent without JavaScript came to (App\Forms\FormAnswer::state()),
+     *                                           drawn into the page's form
      */
-    public static function page(Document $document, ?array $edit = null): string
+    public static function page(Document $document, ?array $edit = null, ?array $form = null): string
     {
-        return View::make(self::template($document), [...self::load($document, $edit === null), 'edit' => $edit])->render();
+        $data = self::load($document, $edit === null);
+        $data['shared']['form'] = $edit === null ? $form : null;
+
+        return View::make(self::template($document), [...$data, 'edit' => $edit])->render();
     }
 
     /**
@@ -154,43 +160,14 @@ final class Draw
         $shared = SiteParts::shared($data, $contents, Document::address($slug));
         $shared['breadcrumb'] = $document === null ? [] : Breadcrumb::of($document, $content, $shared['menu'], $forVisitors);
         $shared['vacancies'] = $data->vacancies();
-        $shared['formSources'] = self::has($part[1] ?? [], 'form') ? self::formSources() : ['services' => [], 'certificates' => []];
+        $shared['formSources'] = self::has($part[1] ?? [], 'form') ? FormSources::of() : ['services' => [], 'certificates' => []];
+        // The page asks Cloudflare for its check only when both keys are set (App\Forms\Turnstile).
+        $shared['turnstileKey'] = $forVisitors ? Turnstile::siteKey() : null;
         $shared['current'] = Document::address($slug);
 
         View::share('spoken', $shared['spoken']);
 
         return [$data, $shared];
-    }
-
-    /**
-     * What the choices of a form are made of (App\Cms\FormFields): the names of the published services, in the order
-     * they were made, and the live certificates, in their own order.
-     *
-     * @return array{services: list<array{title: string}>, certificates: list<array{title: string, subtitle: string|null, kind: string|null}>}
-     */
-    private static function formSources(): array
-    {
-        $services = [];
-        foreach (Document::query()->live()->where('kind', 'service')->orderBy('created_at')->orderBy('id')->get(['id', 'published']) as $service) {
-            $title = $service->published['title'] ?? null;
-            if (is_string($title) && trim($title) !== '') {
-                $services[] = ['title' => trim($title)];
-            }
-        }
-
-        $certificates = [];
-        foreach (Certificate::query()->shown()->get() as $certificate) {
-            $content = $certificate->content();
-            if (is_string($content['title'] ?? null) && trim($content['title']) !== '') {
-                $certificates[] = [
-                    'title' => trim($content['title']),
-                    'subtitle' => is_string($content['subtitle'] ?? null) ? $content['subtitle'] : null,
-                    'kind' => is_string($content['kind'] ?? null) ? $content['kind'] : null,
-                ];
-            }
-        }
-
-        return ['services' => $services, 'certificates' => $certificates];
     }
 
     /**

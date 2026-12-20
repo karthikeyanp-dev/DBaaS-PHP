@@ -216,7 +216,7 @@ it('never keeps a page with a job board in the cache, and leaves out the roles t
     $this->get('/careers')->assertOk()
         ->assertSee('Bid Writer')
         ->assertSee('2 open roles')
-        ->assertSee('<option value="bid-writer">Bid Writer</option>', false)
+        ->assertSee('<option value="bid-writer" >Bid Writer</option>', false)
         ->assertSee('href="?role=bid-writer#apply" data-choose-role="bid-writer"', false)
         ->assertSee('Graphic Designer');
 

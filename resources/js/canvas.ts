@@ -323,6 +323,9 @@ function listen(): void {
         }
     });
 
+    // Nothing in the canvas is sent: a form's button is only part of the page being changed.
+    document.addEventListener('submit', (event) => event.preventDefault(), true);
+
     // Nothing in the canvas leads anywhere: a press on a link puts the cursor in its words, and a picture opens the
     // picture window.
     document.addEventListener(
