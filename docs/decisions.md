@@ -404,6 +404,71 @@ trial", below.)
   whether PHP can answer before it finishes, the page cache's `.htaccess` rules, LiteSpeed) may change work already built.
   Phases 1, 2 and 3 are not done until they have been tried on the host.
 
+## 20 Dec 2026: Phase 3, the whole website (on the developer computer, before the trial)
+
+Built on the developer computer, as agreed above: the hosting trial has not yet run on the client's account. Phase 3 is
+not done until the site has been tried on the host.
+
+### Content and import
+
+- **Each section kind follows the Next.js schema** of the same name (fields, choices, limits), rewritten as
+  `Section::define`. List entries (certificates, logos, vacancies) have tables of their own; the site, the menu and the
+  wording are documents without an address.
+- **Defaults sit inside their group**, and a `when` may hold several rules (all must hold).
+- **`php artisan content:import`** checks all of `content/` first, then writes everything in one transaction, live, once.
+  It reads Markdown with league/commonmark, which Laravel already brings (`Str::markdown()`): no new package. Pictures come
+  in with their alt text from `media.json`; certificate PDFs go to the private store. A file link inside long text is
+  checked at Publish, like a picture. The release must include `content/` and `assets/` for the import to run on the host
+  (Phase 7).
+
+### Drawing pages
+
+- **One `PageData` loader** gathers every file, linked document, card, certificate, logo and open role a page and its frame
+  need, one query each. The editor shows `published ?? draft` of the documents a page refers to; visitors only ever get
+  `published`.
+- **Header and footer:** the header is `display: contents` so its two bars stick on their own; drop-downs open on hover and
+  focus; the phone menu is a `<details>` from 1120 px down. In the editor they come from the draft menu. The search link
+  waits for Phase 4. The phone bar text is shared once (`View::share('spoken')`).
+- **Addresses:** pages, services and policies answer at their live address in exact case; old addresses get a 301 that
+  follows the live document (a loop is ignored); anything else gets the finished 404 page, drawn by the exception
+  renderer. A test asks for all 47 (42 pages, 5 redirects) and checks that `/IT-services` is a 404.
+- **The page cache never keeps a page with a job board or a CV form,** so a closed role disappears at midnight in London
+  without anyone publishing. A test with a fake clock crosses midnight.
+- **Mockups are content-box; our CSS is border-box.** The mockups' `.sec` holds 1280 px of content with 24 px padding
+  outside it, and a padded flex item's basis leaves its padding out. So `--container-page` is `calc(1280px + 2 * 24px)`,
+  and the padded form columns add their padding to the basis (contact form 690 px, certificate form 640 px). Without this
+  every page was 48 px narrower than its mockup.
+- **New tokens:** `--radius-10` and `--text-13` (form hints), both from the mockups.
+- **A word too long for its column breaks** (`overflow-wrap: break-word` on the body): a step title with
+  "(Prometheus/Grafana)," made `/saas-platform` scroll sideways at 320 px.
+- **Smaller layout choices:** the time-line rule uses the outline token; badges on a dark panel sit on small white cards;
+  long text has 64 px top and bottom; a process step's label is drawn only by the time-line look (as in Next.js), so the
+  "everything is editable" test leaves it out for the other looks; a contact card's second line is its own sublabel or else
+  the company detail it links to; a video plays in an `<iframe>` made when the play button is pressed, never before.
+
+### Forms (drawn now, sent in Phase 4)
+
+- **`App\Cms\FormFields` is the one description of every form's fields** (contact, quote, certificate request, CV): the
+  template draws from it now, and Phase 4 checks against it. A field with an empty label, or a choice with no options, is
+  left out.
+- **Form sources are loaded only for a page with a form:** published services (then "Other") and the shown certificates.
+  Certificates are named "ISO 9001 quality management", with the subtitle's first letter lowered only when it is a capital
+  followed by lower case.
+- **As in the mockups and Next.js:** the first option of a single choice is chosen; "(required)" is in brand colour on the
+  label line; "(optional)" is plain text in the label; the consent links are in brand colour.
+- **The job board:** team buttons follow the order of the departments in the wording; the first role is open, as in the
+  mockup; "Apply now" leads to `?role=<key>#<form>`, which chooses the role on the same page and from any other page.
+  "Request a copy" on a certificate ticks it in the request form. Without the script the links still lead to the form.
+
+### Working on this computer
+
+- **Composer scripts may run for 20 minutes** (`process-timeout: 1200`): `composer check` ran past the default 300 s once
+  the content import tests were added.
+- **On the Docker stack every page that is drawn takes about 6 s,** a 404 too, while a kept page or a built file comes back
+  at once and artisan alone takes 8 s to start. Most likely it is the Windows folder shared into the container (PHP checks
+  every file it loads on each request), not the page code; the hosting trial measures the real figure. The address test
+  asks for six pages at a time, and the width checks after it read the kept pages.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

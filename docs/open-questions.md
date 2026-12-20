@@ -18,9 +18,8 @@ Phase 2. Arwin confirms or changes them.
   *Arwin · 21 Dec 2026 (now).*
 - [ ] **Permission for the hosting trial** on their account (`deploy/trial/README.md`), and a cPanel login or someone who can
   upload the files and add the cron jobs. A test cPanel account first, if access takes time (provisional evidence only).
-  *Arwin, with the client · 21 Dec 2026. Phase 2 was built on the developer computer ahead of the trial, and Phase 3 is
-  being built there too (Arwin, 20 Dec 2026); neither is done until the trial has passed and both have been tried there
-  (4 Jan 2027).*
+  *Arwin, with the client · 21 Dec 2026. Phases 2 and 3 were built on the developer computer ahead of the trial (Arwin,
+  20 Dec 2026); neither is done until the trial has passed and both have been tried there (4 Jan 2027).*
 - [ ] **From the host,** for the trial: PHP versions in MultiPHP; GD with WebP; the MySQL or MariaDB version, and written patch
   cover if it is past its end of life (MySQL 8.0 since April 2026, MariaDB 10.6 from July 2026); how often cron may run;
   whether cron's PHP may use `proc_open` and has `mysqldump`; whether outside SMTP servers can be reached ("SMTP
