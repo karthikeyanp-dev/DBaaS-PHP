@@ -23,11 +23,19 @@ import are the ones that matter now).
 - **Phases 0 and 1 are done** and committed on `main` (19 and 20 Dec 2026). Phase 1 was approved at review on 20 Dec 2026.
   There is no remote: do not push.
 - **Phase 2 is built and committed on `main`** (20 Dec 2026), **ahead of the hosting trial**, on the developer computer only
-  (Arwin's choice, in `docs/decisions.md`). It waits for my review. **It is not done until it has been tried on the host**
-  and someone says it is easy ("Done when" below).
-- `npm run check` passes: Pint, Larastan level 8, 370 Pest tests on MariaDB 10.11 and again on MySQL 8.4, the TypeScript
-  check and the Vite build. `npm run test:e2e` passes: 14 Playwright tests in Chromium on the browser-test site, five of
-  them the editor's.
+  (Arwin's choice, in `docs/decisions.md`). **It is not done until it has been tried on the host** and someone says it is
+  easy ("Phase 2: still to do on the host" below).
+- **The outside review of Phases 0 and 1 (conditional approval, six findings) was answered and committed on 20 Dec 2026:**
+  the reset email is sent after the page answers, photos are made smaller before they are turned, simultaneous uploads of
+  one file make one file, pictures and files are checked on every edit, in the Publish window and at Publish, the backup
+  trial removes only what it made, and its disk figure is the real peak. They are in `docs/decisions.md` under "Fixes after
+  the review of Phases 0 and 1".
+- **Phase 3 starts now, on the developer computer, before the hosting trial** (Arwin, 20 Dec 2026, "Phase 3 next, before
+  the trial" in `docs/decisions.md`). That sets aside the reviewer's condition that Phase 3 wait for the trial; it is
+  Arwin's call. What the trial finds may still change work already built.
+- `npm run check` passes: Pint, Larastan level 8, 404 Pest tests on MariaDB 10.11 and again on MySQL 8.4, the TypeScript
+  check and the Vite build. `npm run test:e2e` passes: 16 Playwright tests in Chromium on the browser-test site, five of
+  them the editor's and two the password reset's.
 - **Neither Phase 1 nor Phase 2 has run on the host,** and **the hosting trial has not run on the client's account.** They
   need their permission and access, which Arwin is arranging (`docs/open-questions.md`). Never touch the client's hosting
   without my go-ahead.
@@ -46,7 +54,8 @@ import are the ones that matter now).
 | Templates | `App\Cms\PageData` (the one loader), `App\Cms\Draw`, `App\Cms\EditMarks` (the `data-cms-*` marks, only when `$edit` is set), `resources/views/site/page.blade.php`, `sections/hero`, `cards-grid`, `cta`; the home page at `/`, the Phase 0 check page at `/host-check` |
 | Editor | `App\Http\Controllers\Admin\EditorController` (`/admin/editor`, `canvas`, `save`, `publish`, `changes`, `pictures`, `upload`), `App\Policies\DocumentPolicy`, `resources/views/editor/shell.blade.php`, `resources/js/editor.ts` with `editor/content.ts`, `editor/saver.ts`, `editor/types.ts`, `resources/js/canvas.ts` (inside the frame), `resources/css/theme.css` shared by `site.css`, `editor.css` and `canvas.css` |
 | Local content | `php artisan cms:proof-content` (local only, empty site only): the home page, Contact and Get a quote from `content/site-content.json`, published through `GoLive`. `php artisan e2e:reset` rebuilds the browser-test site |
-| Tests | Unit: `Cms/OperationsTest`, `DocumentsTest`. Feature: `Cms/DocumentTableTest`, `SaveDraftTest`, `GoLiveTest`, `DrawPageTest`, `EditorTest`, `ChangesTest`, `ProofContentTest`, and the editor's addresses in `Admin/AdminRoutesTest`. e2e: `home.spec.ts`, `editor.spec.ts` (publish, card moves, undo and redo, a picture, a lost answer, a clash), sharing `tests/e2e/support.ts` |
+| Review fixes | `App\Cms\FileReferences` (every picture, file and link-to-file of a document, checked by `Operations` for what a change brings in and by `GoLive::problemsOf` for the Publish window and Publish), `App\Auth\ResetPasswordNotification` (the reset email on the `deferred` connection), the upload lock in `App\Media\MediaLibrary`, the turn after shrinking in `App\Media\PictureMaker`, the safeguards and disk peak in `deploy/trial/backup-trial.php` |
+| Tests | Unit: `Cms/OperationsTest`, `DocumentsTest`. Feature: `Cms/DocumentTableTest`, `SaveDraftTest`, `GoLiveTest`, `DrawPageTest`, `EditorTest`, `ChangesTest`, `ProofContentTest`, and the editor's addresses in `Admin/AdminRoutesTest`. e2e: `home.spec.ts`, `editor.spec.ts` (publish, card moves, undo and redo, a picture, a lost answer, a clash), `password-reset.spec.ts`, sharing `tests/e2e/support.ts`. `tests/Support/picture-probe.php` and `photo-maker.php` run pictures under a real memory limit in a process of their own |
 
 Not built in Phase 2, as agreed: the link, icon and file windows, adding, copying, hiding and deleting cards, Lexical, the
 header and footer (Phases 3 and 5).
@@ -54,8 +63,10 @@ header and footer (Phases 3 and 5).
 ## Phase 2: still to do on the host
 
 Run the tests there; publish from the editor and measure the time until a visitor sees the change; check that the page
-cache's `.htaccess` rules work on its Apache or LiteSpeed; and see whether autosave feels quick. *Done when* **you, and
-ideally someone from the client, try it on the host and say it is easy.** Then the estimate is done again.
+cache's `.htaccess` rules work on its Apache or LiteSpeed; ask for a password reset and see the email arrive within seconds
+(the trial's `server-check.php` says whether PHP can answer before it finishes); and see whether autosave feels quick.
+*Done when* **you, and ideally someone from the client, try it on the host and say it is easy.** Then the estimate is done
+again.
 
 ## Phase 3: The whole website (`BUILD-PLAN.md`, Phases, 3)
 
@@ -95,6 +106,13 @@ ideally someone from the client, try it on the host and say it is easy.** Then t
   `npm run test:e2e` empties and fills again (`tests/e2e/reset.ts`, `php artisan e2e:reset`). Set `E2E_BASE_URL` to skip
   the reset when running a few tests again. The editor's tests publish only the Contact page and run one after another.
 - **The editor's tests are slow here** (signing in takes about 12 seconds): they have two minutes each.
+- **Pictures and files for Phase 3:** `GoLive` refuses a draft whose pictures or files are not in Pictures & files or are
+  of the wrong kind, so `content:import` must store the media before it publishes. Every new field or rich text (Lexical)
+  that can hold a picture or a link to a file must be found by `App\Cms\FileReferences`, or it escapes the check. Whatever
+  replaces a file's current version must take the same lock as an upload (`media-upload:<sha256>`, `MediaLibrary`).
+- **Reset Tester** (`reset-tester@dbaas.test`, in the seeder) is only for `password-reset.spec.ts`: a reset signs a person
+  out everywhere, which would end the local editor's session in the other specs. The test changes that password, so run it
+  again only after a reset of the browser-test site (not with `E2E_BASE_URL`).
 - **No symlinks** on cPanel: public files are written straight into the document root (`public_path()`).
 - Larastan runs at level 8: Filament resources and Eloquent models may need generic annotations.
 - `composer.json` pins PHP 8.3.0: no PHP 8.4 functions (`array_all`, `array_find`) and no packages that need 8.4.
@@ -111,10 +129,9 @@ ideally someone from the client, try it on the host and say it is easy.** Then t
 
 1. Read the files above. Run `npm run services:up`, `npm run check` and `npm run test:e2e` to see that everything still
    passes.
-2. Ask me whether Phase 2 was approved at review, and whether the hosting trial has passed on the client's account and
-   Phase 2 was tried there. **If the trial has not passed, ask before starting Phase 3**: the plan wants Phase 2 tried on the
-   host first, and I may choose to go on locally again, as for Phase 2.
-3. Tell me in a few lines how you will build Phase 3, and ask what blocks it.
+2. Phase 3 is agreed to start now, before the trial (`docs/decisions.md`). Ask me only whether the hosting trial has run on
+   the client's account since 20 Dec 2026; if it has, read its reports before building and say what they change.
+3. Tell me in a few lines how you will build Phase 3, and ask what blocks it. Then start.
 4. Build Phase 3 in small commits. Run `npm run check` before saying a step is done, and `npm run test:e2e` when something
    visible changed.
 5. Record decisions in `docs/decisions.md` under the date, keep `docs/open-questions.md` current, and update this file for
