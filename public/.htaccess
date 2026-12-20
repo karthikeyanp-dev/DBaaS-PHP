@@ -18,6 +18,19 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # The page cache (app/Cms/PageCache.php): a finished page is served as a file, without starting PHP. Only GET and
+    # HEAD without a query string, only addresses of letters, digits, - and _, and only when the file is there. The
+    # address keeps its exact case, so /software-services never gets the page of /Software-services.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{QUERY_STRING} ^$
+    RewriteCond %{DOCUMENT_ROOT}/page-cache/home.html -f
+    RewriteRule ^$ page-cache/home.html [L]
+
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+    RewriteCond %{QUERY_STRING} ^$
+    RewriteCond %{DOCUMENT_ROOT}/page-cache/pages/$1.html -f
+    RewriteRule ^([A-Za-z0-9_-]+)$ page-cache/pages/$1.html [L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f

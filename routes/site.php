@@ -10,4 +10,4 @@ use Illuminate\Support\Facades\Route;
 Route::get('/host-check', HostCheckController::class);
 
 Route::get('/', PageController::class);
-Route::get('/{slug}', PageController::class)->where('slug', PageController::SLUG);
+Route::get('/{slug}', PageController::class)->where('slug', PageController::slugPattern());
