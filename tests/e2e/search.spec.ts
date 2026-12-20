@@ -7,12 +7,15 @@ import { expect, test } from '@playwright/test';
 const ANSWER = { timeout: 30_000 };
 
 test('the magnifying glass leads to search, and the best match comes first', async ({ page }) => {
+    // Five pages drawn by PHP, one after the other.
+    test.slow();
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/');
     await page.getByRole('banner').getByRole('link', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL(/\/search$/, ANSWER);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Search this site');
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    // Outside production every page is kept from search engines; in production the search page still is.
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
 
     await page.getByLabel('What are you looking for?').fill('cloud computing');
     await page.getByRole('button', { name: 'Search' }).click();

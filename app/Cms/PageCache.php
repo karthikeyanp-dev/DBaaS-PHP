@@ -2,6 +2,7 @@
 
 namespace App\Cms;
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\Document;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
@@ -21,26 +22,35 @@ use Throwable;
  */
 final class PageCache
 {
-    /** Rules for the cache folder, written by the website because the folder is not part of a release. */
-    public const string HTACCESS = <<<'APACHE'
-        # Written by the website (app/Cms/PageCache.php). Pages here are served by public/.htaccess at their own address.
-        Options -Indexes -ExecCGI
+    /**
+     * Rules for the cache folder, written by the website because the folder is not part of a release. Pages here skip
+     * PHP, so the rules send the same security headers as App\Http\Middleware\SecurityHeaders. Those depend on SITE_ENV,
+     * so prepare() writes the rules again whenever they differ.
+     */
+    public static function rules(): string
+    {
+        $headers = SecurityHeaders::all();
 
-        <IfModule mod_mime.c>
-            AddType "text/html; charset=UTF-8" .html
-        </IfModule>
-
-        <FilesMatch "^(?!.*\.html$)">
-            Require all denied
-        </FilesMatch>
-
-        <IfModule mod_headers.c>
-            # Visitors' browsers ask again each time, so a publish shows at once.
-            Header set Cache-Control "no-cache"
-            Header set X-Content-Type-Options "nosniff"
-        </IfModule>
-
-        APACHE;
+        return implode("\n", [
+            '# Written by the website (app/Cms/PageCache.php). Pages here are served by public/.htaccess at their own address.',
+            'Options -Indexes -ExecCGI',
+            '',
+            '<IfModule mod_mime.c>',
+            '    AddType "text/html; charset=UTF-8" .html',
+            '</IfModule>',
+            '',
+            '<FilesMatch "^(?!.*\.html$)">',
+            '    Require all denied',
+            '</FilesMatch>',
+            '',
+            '<IfModule mod_headers.c>',
+            "    # Visitors' browsers ask again each time, so a publish shows at once.",
+            '    Header set Cache-Control "no-cache"',
+            ...array_map(fn (string $name, string $value): string => "    Header set {$name} \"{$value}\"", array_keys($headers), $headers),
+            '</IfModule>',
+            '',
+        ]);
+    }
 
     public static function root(): string
     {
@@ -161,8 +171,8 @@ final class PageCache
         File::ensureDirectoryExists(self::stateFolder());
 
         $rules = self::root().'/.htaccess';
-        if (! is_file($rules) || file_get_contents($rules) !== self::HTACCESS) {
-            file_put_contents($rules, self::HTACCESS);
+        if (! is_file($rules) || file_get_contents($rules) !== self::rules()) {
+            file_put_contents($rules, self::rules());
         }
     }
 

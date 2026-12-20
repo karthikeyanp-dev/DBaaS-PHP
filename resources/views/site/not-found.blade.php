@@ -9,7 +9,7 @@
     $notFound = is_array($shared['site']['notFound'] ?? null) ? $shared['site']['notFound'] : [];
     $buttons = array_values(array_filter(is_array($notFound['buttons'] ?? null) ? $notFound['buttons'] : [], is_array(...)));
 @endphp
-<x-site.layout :shared="$shared" :title="$shared['head']['title'] ?? ''" :description="$shared['head']['description'] ?? ''">
+<x-site.layout :shared="$shared">
     <section aria-labelledby="page-heading" class="bg-tint">
         <div class="mx-auto max-w-page px-24 pt-96 pb-104 max-640:py-64">
             <h1 id="page-heading" class="mb-22 max-w-720 text-h1 font-extrabold tracking-display">{{ $notFound['heading'] ?? '' }}</h1>

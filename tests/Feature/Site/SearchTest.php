@@ -164,7 +164,7 @@ it('draws the search page with its results, kept from search engines and from ev
     $response = $this->get('/search?q=Cloud')
         ->assertOk()
         ->assertHeader('X-Robots-Tag', 'noindex')
-        ->assertSee('<meta name="robots" content="noindex">', escape: false)
+        ->assertSee('<meta name="robots" content="noindex, nofollow">', escape: false)
         ->assertSee('Search this site')
         ->assertSee('1 result for “Cloud”', escape: false)
         ->assertSee('<a href="/cloud-computing"', escape: false)

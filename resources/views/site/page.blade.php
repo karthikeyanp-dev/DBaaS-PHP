@@ -6,7 +6,7 @@
 --}}
 @use('App\Cms\Draw')
 @use('App\Cms\EditMarks')
-<x-site.layout :shared="$shared" :edit="$edit" :title="$shared['head']['title'] ?? ''" :description="$shared['head']['description'] ?? ''">
+<x-site.layout :shared="$shared" :edit="$edit">
     @include('sections.hero', ['section' => is_array($page['hero'] ?? null) ? $page['hero'] : [], 'path' => 'hero', 'shared' => $shared, 'edit' => $edit])
     @foreach (EditMarks::shown($page['sections'] ?? [], $edit) as $section)
         @if (is_string($section['type'] ?? null) && is_string($section['id'] ?? null))

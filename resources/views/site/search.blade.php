@@ -15,7 +15,7 @@
     $fill = fn (string $text, int $count = 0): string => strtr($text, ['{query}' => $query, '{count}' => (string) $count, '{min}' => (string) \App\Cms\Search::FEWEST_LETTERS]);
     $prefix = trim((string) ($shared['wording']['forms']['messages']['errorPrefix'] ?? ''));
 @endphp
-<x-site.layout :shared="$shared" :title="$shared['head']['title'] ?? ''" :description="$shared['head']['description'] ?? ''" noindex>
+<x-site.layout :shared="$shared">
     <section aria-labelledby="page-heading" class="bg-tint">
         <div class="mx-auto max-w-page px-24 pt-96 pb-64 max-640:pt-64 max-640:pb-48">
             <h1 id="page-heading" class="mb-28 max-w-720 text-h1 font-extrabold tracking-display">{{ $word('heading') }}</h1>

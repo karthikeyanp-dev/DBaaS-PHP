@@ -61,9 +61,11 @@ final class Draw
         $content = $forVisitors ? ($document->published ?? []) : $document->draft;
         $type = $document->type();
         [$data, $shared] = self::prepare($document, [$type->all(), $content], $forVisitors);
-        $shared['head'] = self::head($content, $shared['site']);
+        $page = $data->page($type, $content);
+        $address = $forVisitors ? Document::address($document->live_slug) : null;
+        $shared['head'] = Seo::head($document->kind, $content, $page, $shared['site'], $address, pictures: $forVisitors);
 
-        return ['page' => $data->page($type, $content), 'shared' => $shared];
+        return ['page' => $page, 'shared' => $shared];
     }
 
     /** The finished "Page not found" page, with the header and footer, from what is published. */
@@ -71,7 +73,7 @@ final class Draw
     {
         [, $shared] = self::prepare(null, null, true);
         $notFound = is_array($shared['site']['notFound'] ?? null) ? $shared['site']['notFound'] : [];
-        $shared['head'] = self::head(['title' => $notFound['heading'] ?? ''], $shared['site']);
+        $shared['head'] = Seo::head(null, ['title' => $notFound['heading'] ?? ''], [], $shared['site'], null);
 
         return View::make('site.not-found', ['shared' => $shared, 'edit' => null])->render();
     }
@@ -85,7 +87,7 @@ final class Draw
     {
         [, $shared] = self::prepare(null, null, true);
         $words = is_array($shared['wording']['search'] ?? null) ? $shared['wording']['search'] : [];
-        $shared['head'] = self::head(['title' => $words['heading'] ?? ''], $shared['site']);
+        $shared['head'] = Seo::head(null, ['title' => $words['heading'] ?? ''], [], $shared['site'], null);
         $shared['current'] = '/search';
 
         return View::make('site.search', ['shared' => $shared, 'search' => $search, 'edit' => null])->render();
@@ -130,28 +132,6 @@ final class Draw
         }
 
         return null;
-    }
-
-    /**
-     * The title and description in the head (docs/site-behaviour.md, "Pages, breadcrumbs and SEO"): the page's own, else
-     * its name with the ending of every title, and the description of the company details. Phase 4 adds the page's own
-     * introduction as a description, the share picture and the rest.
-     *
-     * @param  array<array-key, mixed>  $content
-     * @param  array<array-key, mixed>  $site
-     * @return array{title: string, description: string}
-     */
-    private static function head(array $content, array $site): array
-    {
-        $seo = is_array($content['seo'] ?? null) ? $content['seo'] : [];
-        $defaults = is_array($site['seo'] ?? null) ? $site['seo'] : [];
-        $title = trim((string) ($seo['title'] ?? ''));
-        $description = trim((string) ($seo['description'] ?? ''));
-
-        return [
-            'title' => $title !== '' ? $title : trim(trim((string) ($content['title'] ?? '')).' '.trim((string) ($defaults['titleEnding'] ?? ''))),
-            'description' => $description !== '' ? $description : trim((string) ($defaults['description'] ?? '')),
-        ];
     }
 
     /**

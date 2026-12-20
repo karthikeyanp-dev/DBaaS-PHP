@@ -3,6 +3,7 @@
 use App\Cms\Draw;
 use App\Http\Middleware\EndStaleSessions;
 use App\Http\Middleware\RequireFinishedCode;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\HostLayout;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -26,6 +27,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every answer, the website's and the admin screens', gets the security headers (docs/site-behaviour.md).
+        $middleware->append(SecurityHeaders::class);
+
         // Public pages run without Laravel's session, cookie and CSRF middleware (BUILD-PLAN.md, architecture 2):
         // the HTML PHP draws is then the same as the cached file, and nothing is stored in the browser before consent.
         $middleware->group('site', [

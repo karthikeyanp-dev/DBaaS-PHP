@@ -32,7 +32,7 @@
     $othersHeading = trim((string) ($words['otherPolicies'] ?? ''));
     $relatedHeading = trim((string) ($words['relatedDocuments'] ?? ''));
 @endphp
-<x-site.layout :shared="$shared" :edit="$edit" :title="$shared['head']['title'] ?? ''" :description="$shared['head']['description'] ?? ''">
+<x-site.layout :shared="$shared" :edit="$edit">
     <section aria-labelledby="page-heading" class="bg-tint">
         <div class="mx-auto max-w-page px-24 py-56">
             <x-site.breadcrumb :shared="$shared" />

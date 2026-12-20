@@ -156,7 +156,7 @@ it('keeps a drawn page in the cache, at its own address in exact case', function
     expect(file_get_contents("{$root}/home.html"))->toContain('Tech powerhouse.')->not->toContain('data-cms')
         ->and(is_file("{$root}/pages/Software-services.html"))->toBeTrue()
         ->and(glob("{$root}/pages/*"))->toHaveCount(1)
-        ->and(file_get_contents("{$root}/.htaccess"))->toBe(PageCache::HTACCESS);
+        ->and(file_get_contents("{$root}/.htaccess"))->toBe(PageCache::rules());
 });
 
 it('empties the whole cache after a publish, and the next visit draws the new page', function () {
