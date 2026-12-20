@@ -72,8 +72,8 @@ Phase 2. Arwin confirms or changes them.
   (`npx playwright install firefox webkit`, a few hundred MB). *Arwin · 11 Jan 2027, before Phase 3.*
 - [ ] **Is the editor easy enough?** Phase 2 is done when Arwin, and ideally someone from the client, try it on the host and
   say it is easy. Who from the client can try it? Until the host is ready it can be tried on the developer computer at
-  http://localhost:8400/admin/editor once the local database is rebuilt (`docs/next-session-prompt.md`): the home page, its
-  cards and call to action; Contact and Get a quote have their top only. *Arwin · 8 Jan 2027, end of Phase 2.*
+  http://localhost:8400/admin/editor, signed in as the local editor: the home page, its cards and call to action; Contact
+  and Get a quote have their top only. *Arwin · 8 Jan 2027, end of Phase 2.*
 - [ ] **The editor's words so far:** "Saved. Not live yet." and "Saved. Everything is live." beside the page's name;
   "Publish this page", "Publish now", "Not now"; "Somebody else changed this at the same time" with "Yours", "Theirs, saved
   already", "Keep theirs" and "Use mine"; "Choose a picture", "Add a picture from your computer"; "Move card 2 of 4",

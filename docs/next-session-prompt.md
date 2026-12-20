@@ -31,10 +31,9 @@ import are the ones that matter now).
 - **Neither Phase 1 nor Phase 2 has run on the host,** and **the hosting trial has not run on the client's account.** They
   need their permission and access, which Arwin is arranging (`docs/open-questions.md`). Never touch the client's hosting
   without my go-ahead.
-- **The local site on 8400 does not work yet:** its `dbaas` database still has tables from an early draft of Phase 1
-  (`media` with a `version` column) and none of the content tables, so `/` answers 500. It needs `php artisan migrate:fresh`
-  and `php artisan cms:proof-content`, which empties it: **ask me first.** The browser-test site on 8401 works (it is
-  rebuilt by every `npm run test:e2e`).
+- **The local site on 8400 was rebuilt on 20 Dec 2026** (with Arwin's go-ahead): `migrate:fresh`, `db:seed` and
+  `cms:proof-content`. Try the editor at http://localhost:8400/admin/editor as the local editor. The browser-test site on
+  8401 is rebuilt by every `npm run test:e2e`.
 - Phase 2's decisions are in `docs/decisions.md` under "20 Dec 2026: Phase 2, proof of the editor".
 
 ## What Phase 2 built (checked in the code)
@@ -75,6 +74,11 @@ ideally someone from the client, try it on the host and say it is easy.** Then t
 
 - **PHP runs only in the `app` container:** `docker compose exec app composer …`, `docker compose exec app php artisan …`.
   `vendor/` is in this folder. In Git Bash put `MSYS_NO_PATHCONV=1` in front when an argument is a container path.
+- **Run artisan commands that write files as the web server's user,** `docker compose exec -u www-data app php artisan …`
+  (add `-e HOME=/tmp` for `tinker`). A folder or file made by root in `.local/data/storage` or the page cache cannot be
+  written by Apache afterwards: on 20 Dec 2026 a root-owned `storage/framework/page-cache` stopped publishing ("The page
+  cache could not be locked") and a root-owned `laravel.log` would have stopped error logging. Pest runs as root but only
+  appends to files that exist.
 - **Node runs on Windows** (`npm run build`, `npm run test:e2e`). `npm run check` runs everything; use it before saying a step
   is done.
 - **Public pages stay cookie-free** (`routes/site.php`, `site` group). The editor and admin use `web`. Admin addresses outside
@@ -109,10 +113,9 @@ ideally someone from the client, try it on the host and say it is easy.** Then t
 2. Ask me whether Phase 2 was approved at review, and whether the hosting trial has passed on the client's account and
    Phase 2 was tried there. **If the trial has not passed, ask before starting Phase 3**: the plan wants Phase 2 tried on the
    host first, and I may choose to go on locally again, as for Phase 2.
-3. Ask whether to rebuild the local site's database (above) before you use http://localhost:8400.
-4. Tell me in a few lines how you will build Phase 3, and ask what blocks it.
-5. Build Phase 3 in small commits. Run `npm run check` before saying a step is done, and `npm run test:e2e` when something
+3. Tell me in a few lines how you will build Phase 3, and ask what blocks it.
+4. Build Phase 3 in small commits. Run `npm run check` before saying a step is done, and `npm run test:e2e` when something
    visible changed.
-6. Record decisions in `docs/decisions.md` under the date, keep `docs/open-questions.md` current, and update this file for
+5. Record decisions in `docs/decisions.md` under the date, keep `docs/open-questions.md` current, and update this file for
    Phase 4.
-7. Stop for my review at the end of the phase.
+6. Stop for my review at the end of the phase.
