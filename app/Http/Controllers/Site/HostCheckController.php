@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Phase 0 only: a developer page that shows the site reading its database through the host's folder layout.
- * It exists only where APP_ENV is local or testing, and the home page replaces it in Phase 2.
+ * Phase 0: a developer page that shows the site reading its database through the host's folder layout, at
+ * /host-check since the home page took over "/" in Phase 2. It exists only where APP_ENV is local or testing.
  */
 class HostCheckController extends Controller
 {

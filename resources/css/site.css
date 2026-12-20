@@ -42,6 +42,10 @@
     --color-white: #ffffff;
     --color-error: #b42318;
     --color-number: #9160a5;
+    /* The mockups' two outline colours (docs/decisions.md, 20 Dec 2026): outlined buttons and hovered cards on light,
+       outlined buttons on dark purple. */
+    --color-outline: #c9a3d7;
+    --color-deep-outline: #8c6a9a;
 
     /* Fonts (README, "Type"). The fallbacks are metric-matched in fonts.css, so nothing moves when the font arrives. */
     --font-heading: 'Plus Jakarta Sans', 'Plus Jakarta Sans fallback', system-ui, sans-serif;

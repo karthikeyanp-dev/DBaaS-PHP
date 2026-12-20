@@ -65,7 +65,8 @@ it('has every colour of the README with the same value', function () {
 
 it('has no colour the README and the decisions do not name', function () {
     preg_match_all('/#[0-9A-F]{6}/i', designReadme(), $readme);
-    $allowed = array_map(strtolower(...), [...$readme[0], '#FFFFFF', '#B42318', '#9160A5']);
+    $settled = ['#FFFFFF', '#B42318', '#9160A5', '#C9A3D7', '#8C6A9A'];
+    $allowed = array_map(strtolower(...), [...$readme[0], ...$settled]);
 
     foreach (themeTokens() as $name => $value) {
         if (str_starts_with($name, 'color-')) {
@@ -75,7 +76,9 @@ it('has no colour the README and the decisions do not name', function () {
 
     // And the decisions really settled the two that are not in the README.
     $decisions = (string) file_get_contents(dirname(__DIR__, 2).'/docs/decisions.md');
-    expect($decisions)->toContain('#B42318')->toContain('#9160A5');
+    foreach (array_slice($settled, 1) as $colour) {
+        expect($decisions)->toContain($colour);
+    }
 });
 
 it('has no colour written anywhere else in the stylesheet', function () {

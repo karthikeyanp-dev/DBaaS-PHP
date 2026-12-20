@@ -267,6 +267,21 @@ in those projects' `docs/decisions.md`.
   declares the few parts it uses itself instead of adding `@types/alpinejs` and `@types/sortablejs`, which are not in the
   plan's table.
 
+### Design (Phase 2)
+
+- **Two outline colours from the mockups become tokens:** `outline` **#C9A3D7** (the border of an outlined button on a
+  light background, and of a card under the pointer) and `deep-outline` **#8C6A9A** (the border of an outlined button on
+  dark purple). The mockups use each of them on every page; the README leaves them out and calls the card border "brand"
+  on hover, which is read as the mockups draw it.
+
+### Editing (Phase 2)
+
+- **Removing something that somebody else has removed already is no clash:** what the person wanted is what happened, so
+  it is applied as "nothing to do", as in the Next.js version. A `move` of something gone and any change inside it are
+  still asked, as the plan says.
+- **"No" and empty count as nothing.** A yes-or-no that is "no" and a text that is empty are stored by leaving them out,
+  so `from` matches whether the editor saw nothing or an empty value.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins

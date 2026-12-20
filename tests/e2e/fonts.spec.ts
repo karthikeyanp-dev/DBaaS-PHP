@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // Phase 1: both fonts come from our own server, are preloaded, and the fallback takes the same room as the font.
-// The Phase 0 check page carries the preload until the real layout arrives in Phase 3.
+// The Phase 0 check page (/host-check) carries the preload until the real layout arrives in Phase 3.
 
 test('the fonts are self-hosted and preloaded', async ({ page }) => {
     const outside: string[] = [];
@@ -9,7 +9,7 @@ test('the fonts are self-hosted and preloaded', async ({ page }) => {
         if (!request.url().startsWith('http://localhost:8400/')) outside.push(request.url());
     });
 
-    await page.goto('/');
+    await page.goto('/host-check');
     await page.evaluate(() => document.fonts.ready);
 
     const preloads = page.locator('link[rel="preload"][as="font"]');
@@ -26,14 +26,14 @@ test('the fonts are self-hosted and preloaded', async ({ page }) => {
 });
 
 test('headings use Plus Jakarta Sans and text uses Inter', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/host-check');
 
     expect(await page.locator('h1').evaluate((h1) => getComputedStyle(h1).fontFamily)).toMatch(/^"Plus Jakarta Sans"/);
     expect(await page.locator('body').evaluate((body) => getComputedStyle(body).fontFamily)).toMatch(/^Inter/);
 });
 
 test('the fallback takes the same room as the font', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/host-check');
     await page.evaluate(() => document.fonts.ready);
 
     // The width of a line of real content in each font and in its fallback, at the sizes the design uses.

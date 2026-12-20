@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Phase 0: the Docker stack serves the site through the host's folder layout, and a page reads the database.
 
 test('a page reads the database through the host layout', async ({ page }) => {
-    const response = await page.goto('/');
+    const response = await page.goto('/host-check');
 
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Host layout check');
@@ -13,14 +13,14 @@ test('a page reads the database through the host layout', async ({ page }) => {
 });
 
 test('a public page sets no cookies', async ({ page }) => {
-    const response = await page.goto('/');
+    const response = await page.goto('/host-check');
 
     expect(response?.headers()['set-cookie']).toBeUndefined();
     expect(await page.context().cookies()).toEqual([]);
 });
 
 test('the built stylesheet and script load from the document root', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/host-check');
 
     // site.ts ran, and Tailwind's base styles reached the page.
     await expect(page.locator('html')).toHaveClass(/(^|\s)js(\s|$)/);
