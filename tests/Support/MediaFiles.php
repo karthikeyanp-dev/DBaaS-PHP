@@ -13,7 +13,7 @@ final class MediaFiles
     private static ?string $folder = null;
 
     /**
-     * Points the public and private media folders at a new temporary folder.
+     * Points the public and private media folders, and the private store, at a new temporary folder.
      */
     public static function useTemporaryFolders(): string
     {
@@ -23,6 +23,7 @@ final class MediaFiles
         config([
             'media.public_root' => self::$folder.'/public',
             'media.private_root' => self::$folder.'/private',
+            'media.files_root' => self::$folder.'/files',
         ]);
 
         return self::$folder;

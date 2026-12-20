@@ -5,6 +5,7 @@ use App\Cms\GoLive;
 use App\Cms\Ids;
 use App\Cms\PageCache;
 use App\Cms\SaveDraft;
+use App\Cms\Sections;
 use App\Media\MediaLibrary;
 use App\Models\Document;
 use App\Models\User;
@@ -120,6 +121,26 @@ it('publishes a draft whose pictures and files are all in Pictures & files and o
     $page->save();
 
     expect(app(GoLive::class)->publish([$page->id => 2], $editor)['published'])->toBeTrue();
+});
+
+it('refuses a link inside long text to a file that is not in Pictures & files', function () {
+    $page = Pages::make(live: true);
+    $editor = User::factory()->editor()->create();
+    $pdf = app(MediaLibrary::class)->store(MediaFiles::write('brochure.pdf', MediaFiles::pdf()), 'brochure.pdf')->media->id;
+    $link = fn (string $file) => ['link' => ['file' => $file], 'runs' => [['text' => 'the brochure']]];
+    $text = Sections::get('richText')->create(['content' => [
+        ['type' => 'paragraph', 'content' => [['text' => 'Read '], $link($pdf)]],
+        ['type' => 'list', 'ordered' => false, 'items' => [[$link(Ids::new())]]],
+    ]]);
+
+    $draft = $page->draft;
+    $draft['sections'][] = $text;
+    $page->draft = $draft;
+    $page->draft_version = 2;
+    $page->save();
+
+    expect(app(GoLive::class)->publish([$page->id => 2], $editor)['problems'][$page->id] ?? [])
+        ->toBe([['path' => "sections.{$text['id']}.content", 'message' => 'Choose a file of Pictures & files that fits here.']]);
 });
 
 it('keeps a drawn page in the cache, at its own address in exact case', function () {

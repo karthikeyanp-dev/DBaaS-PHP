@@ -9,8 +9,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * A file that is never public: a certificate PDF now, and from Phase 4 CVs and attachments. It lives in the private
- * store, outside the document root (App\Media\MediaFolders::privateRoot()), and only signed-in admins get it, as a
- * download that is never cached.
+ * store, outside the document root (App\Media\PrivateFiles), and only signed-in admins get it, as a download that is
+ * never cached.
  *
  * @property string $id
  * @property string $purpose

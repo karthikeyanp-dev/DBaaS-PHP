@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Phase 2: the proof home page (php artisan cms:proof-content) as a visitor gets it: no cookies, one heading, and the
+// The imported home page (php artisan content:import) as a visitor gets it: no cookies, one heading, and the
 // welcome video only loads when the visitor asks for it.
 
 test('a visitor gets the home page without cookies, and the video starts on request', async ({ page, context }) => {

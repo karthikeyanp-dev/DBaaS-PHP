@@ -2,7 +2,7 @@ import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 import { openEditor, saveStatus, signIn } from './support';
 
-// Phase 2: the editor on the proof pages (php artisan cms:proof-content). Only the first test publishes, and only the
+// The editor on the imported pages (php artisan content:import). Only the first test publishes, and only the
 // contact page, so the visitor tests of the home page are never disturbed; the others leave drafts behind, which the
 // next npm run test:e2e empties. The tests run one after another because they share pages, and have two minutes each:
 // signing in and opening the editor are slow on the Docker stack of the developer computer.

@@ -6,6 +6,7 @@ use App\Cms\Fields\FileField;
 use App\Cms\Fields\GroupField;
 use App\Cms\Fields\LinkField;
 use App\Cms\Fields\ListField;
+use App\Cms\Fields\LongTextField;
 use App\Cms\Fields\PictureField;
 use App\Cms\Fields\SectionField;
 use App\Cms\Fields\SectionsField;
@@ -14,7 +15,7 @@ use Closure;
 
 /**
  * The files of Pictures & files that a document points at, wherever they are: a picture, a file field, or a link that goes
- * to a file. The shape check cannot tell whether such a file exists or is of a kind the place takes, because that needs the
+ * to a file, also inside long text. The shape check cannot tell whether such a file exists or is of a kind the place takes, because that needs the
  * database, so this is the one place that does, for both ways a draft is judged:
  *
  * - Operations: after each change, the references that change added are checked, however the change was made (the whole
@@ -112,6 +113,7 @@ final class FileReferences
                 $field instanceof PictureField => self::one(is_array($value) ? ($value['file'] ?? null) : null, Path::join($at, 'file'), ['image'], self::PICTURE),
                 $field instanceof FileField => self::one($value, $at, $field->acceptedKinds(), self::FILE),
                 $field instanceof LinkField => self::one(is_array($value) && is_array($value['to'] ?? null) ? ($value['to']['file'] ?? null) : null, Path::join($at, 'to'), self::LINKABLE, self::FILE),
+                $field instanceof LongTextField => self::inLongText($value, $at),
                 default => [],
             }];
         }
@@ -134,6 +136,31 @@ final class FileReferences
         foreach ($items as $item) {
             if (is_array($item) && Ids::isValid($item['id'] ?? null)) {
                 $found = [...$found, ...self::walk($fieldsOf($item), $item, Path::join($path, (string) $item['id']))];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The links to files inside long text (App\Cms\RichText). Its blocks have no ids, so the path is the field's.
+     *
+     * @return list<Reference>
+     */
+    private static function inLongText(mixed $blocks, string $path): array
+    {
+        $found = [];
+
+        foreach (is_array($blocks) ? $blocks : [] as $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+            foreach (($block['type'] ?? null) === 'list' ? (array) ($block['items'] ?? []) : [$block['content'] ?? []] as $content) {
+                foreach (is_array($content) ? $content : [] as $inline) {
+                    if (is_array($inline) && is_array($inline['link'] ?? null)) {
+                        $found = [...$found, ...self::one($inline['link']['file'] ?? null, $path, self::LINKABLE, self::FILE)];
+                    }
+                }
             }
         }
 

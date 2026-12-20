@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Cms\PageCache;
 use App\Media\MediaFolders;
+use App\Media\PrivateFiles;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -14,12 +15,13 @@ use RuntimeException;
 
 /**
  * Starts the browser-test site (http://localhost:8401, the app-e2e service) from nothing before every Playwright run:
- * an empty dbaas_e2e database, the local people, the proof content, and empty media and page-cache folders of its own.
+ * an empty dbaas_e2e database, the local people, the prepared content (content:import), and empty media, private-store
+ * and page-cache folders of its own.
  *
  * It refuses every database whose name does not end in _e2e, so it can never empty the site's own.
  */
 #[Signature('e2e:reset')]
-#[Description('Empties the browser-test site and fills it with the local people and the proof content')]
+#[Description('Empties the browser-test site and fills it with the local people and the prepared content')]
 class ResetBrowserTestSite extends Command
 {
     public function handle(): int
@@ -34,9 +36,11 @@ class ResetBrowserTestSite extends Command
 
         File::cleanDirectory(MediaFolders::publicRoot());
         File::cleanDirectory(MediaFolders::privateRoot());
+        File::ensureDirectoryExists(PrivateFiles::root());
+        File::cleanDirectory(PrivateFiles::root());
         MediaFolders::prepare();
         PageCache::empty();
 
-        return $this->call('cms:proof-content');
+        return $this->call('content:import');
     }
 }

@@ -4,10 +4,12 @@
 
 return [
 
-    // Where the files are kept; empty means public_path('media') and storage_path('app/private/media'). Tests set
-    // folders of their own.
+    // Where the files are kept; empty means public_path('media') and storage_path('app/private/media'), and for the
+    // files that are never public (App\Media\PrivateFiles) storage_path('app/private/files'). Tests set folders of
+    // their own.
     'public_root' => null,
     'private_root' => null,
+    'files_root' => null,
 
     // The most a file may weigh, in bytes: 25 MB for a picture, drawing or PDF, 50 MB for a video.
     'max_bytes' => [
