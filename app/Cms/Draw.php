@@ -77,6 +77,21 @@ final class Draw
     }
 
     /**
+     * The search page, with the header and footer, from what is published (App\Http\Controllers\Site\SearchController).
+     *
+     * @param  array{query: string, tooShort: bool, results: list<array{address: string, title: string, excerpt: string}>|null}  $search
+     */
+    public static function search(array $search): string
+    {
+        [, $shared] = self::prepare(null, null, true);
+        $words = is_array($shared['wording']['search'] ?? null) ? $shared['wording']['search'] : [];
+        $shared['head'] = self::head(['title' => $words['heading'] ?? ''], $shared['site']);
+        $shared['current'] = '/search';
+
+        return View::make('site.search', ['shared' => $shared, 'search' => $search, 'edit' => null])->render();
+    }
+
+    /**
      * One section of the draft, for the editor: "hero" or the id of a section.
      *
      * @param  array<string, mixed>  $edit

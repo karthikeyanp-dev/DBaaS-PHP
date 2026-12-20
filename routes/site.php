@@ -5,10 +5,14 @@
 use App\Http\Controllers\Site\FormController;
 use App\Http\Controllers\Site\HostCheckController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\SearchController;
 use Illuminate\Support\Facades\Route;
 
 // Phase 0 developer page: shows that a page reads the database through the host's folder layout. Local and testing only.
 Route::get('/host-check', HostCheckController::class);
+
+// Search: "search" is a reserved address, so no page can take it (App\Cms\Addresses).
+Route::get('/search', SearchController::class);
 
 Route::get('/', PageController::class);
 Route::get('/{slug}', PageController::class)->where('slug', PageController::slugPattern());

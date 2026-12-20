@@ -76,7 +76,10 @@ it('fills an empty site with all the prepared content, live, once', function () 
         ->and($addresses)->toContain('home', 'Software-services', 'it-services', 'gdpr-policy')
         ->and($addresses)->not->toContain('software-services')
         ->and(Document::query()->whereIn('kind', ['site', 'menu', 'wording', 'recipients'])->whereNotNull('live_slug')->count())->toBe(0)
-        ->and(DB::table('search_index')->count())->toBe(42)
+        ->and(DB::table('search_index')->whereIn('kind', ['page', 'service', 'policy'])->count())->toBe(42)
+        // Careers shows the open roles and Accreditations the certificates: each is a row for that page.
+        ->and(DB::table('search_index')->where('kind', 'vacancy')->distinct()->pluck('slug')->all())->toBe(['careers'])
+        ->and(DB::table('search_index')->where('kind', 'certificate')->distinct()->pluck('slug')->all())->toBe(['accreditations'])
         ->and(DB::table('search_index')->where('body', '')->pluck('slug')->all())->toBe([])
         // A policy is found by the words of its text, which is long text.
         ->and(DB::table('search_index')->where('slug', 'privacy-policy')->value('body'))->toContain('Cookies are small text files stored on your computer');

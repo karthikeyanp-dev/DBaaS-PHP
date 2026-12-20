@@ -2,8 +2,10 @@
 
 namespace App\Cms;
 
+use App\Models\Certificate;
 use App\Models\Document;
 use App\Models\User;
+use App\Models\Vacancy;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -153,6 +155,9 @@ final class GoLive
         DB::table('search_index')->delete();
 
         $rows = [];
+        // Open roles whatever their closing date (search leaves out a closed one when it searches) and shown certificates.
+        $vacancies = array_values(Vacancy::query()->shown()->get()->all());
+        $certificates = Certificate::query()->shown()->get()->keyBy('id')->all();
         foreach (Document::query()->live()->get() as $document) {
             $published = $document->published ?? [];
             $type = $document->type();
@@ -173,10 +178,70 @@ final class GoLive
                 'body' => SearchText::of($type, $published),
                 'closes_on' => null,
             ];
+
+            foreach (self::shownOn($published, $vacancies, $certificates) as $entry) {
+                $rows[] = [
+                    'document_id' => $document->id,
+                    'kind' => $entry['kind'],
+                    'slug' => $document->live_slug,
+                    'title' => mb_substr($entry['title'], 0, 200),
+                    'description' => '',
+                    'body' => $entry['body'],
+                    'closes_on' => $entry['closes'],
+                ];
+            }
         }
 
         foreach (array_chunk($rows, 50) as $chunk) {
             DB::table('search_index')->insert($chunk);
         }
+    }
+
+    /**
+     * The vacancies and certificates a page shows, each with the words visitors read on the page: every open role for a
+     * job board, the chosen certificates that are shown for a certificate grid. Hidden sections show nothing.
+     *
+     * @param  array<array-key, mixed>  $content
+     * @param  list<Vacancy>  $vacancies
+     * @param  array<string, Certificate>  $certificates
+     * @return list<array{kind: string, title: string, body: string, closes: string|null}>
+     */
+    private static function shownOn(array $content, array $vacancies, array $certificates): array
+    {
+        $roles = false;
+        $chosen = [];
+        foreach (is_array($content['sections'] ?? null) ? $content['sections'] : [] as $section) {
+            if (! is_array($section) || ($section['hidden'] ?? false) === true) {
+                continue;
+            }
+            $roles = $roles || ($section['type'] ?? null) === 'jobBoard';
+            if (($section['type'] ?? null) === 'certificationGrid' && is_array($section['certificates'] ?? null)) {
+                $chosen = [...$chosen, ...array_filter($section['certificates'], is_string(...))];
+            }
+        }
+
+        $entries = [];
+        foreach ($roles ? $vacancies : [] as $vacancy) {
+            $entries[] = [
+                'kind' => Vacancy::KIND,
+                'title' => $vacancy->title,
+                'body' => SearchText::ofEntry(Vacancy::type()->all(), $vacancy->content()),
+                'closes' => $vacancy->closing_date,
+            ];
+        }
+        foreach (array_unique($chosen) as $id) {
+            $certificate = $certificates[$id] ?? null;
+            if ($certificate !== null) {
+                $name = trim($certificate->title.' '.$certificate->subtitle);
+                $entries[] = [
+                    'kind' => Certificate::KIND,
+                    'title' => $name,
+                    'body' => SearchText::sentences([$name, (string) $certificate->summary]),
+                    'closes' => null,
+                ];
+            }
+        }
+
+        return $entries;
     }
 }

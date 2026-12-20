@@ -29,7 +29,41 @@ final class SearchText
         $words = [];
         self::collect(array_diff_key($type->all(), array_flip(self::LEFT_OUT)), $content, $words);
 
-        return trim(preg_replace('/\s+/u', ' ', implode("\n", $words)) ?? '');
+        return self::sentences($words);
+    }
+
+    /**
+     * The words of a vacancy or certificate that a page shows (App\Cms\GoLive): those of its definition, as for a page.
+     *
+     * @param  array<string, Field>  $fields
+     * @param  array<array-key, mixed>  $content
+     */
+    public static function ofEntry(array $fields, array $content): string
+    {
+        $words = [];
+        self::collect($fields, $content, $words);
+
+        return self::sentences($words);
+    }
+
+    /**
+     * One text from lines, each ending like a sentence, so that an excerpt over several of them reads well.
+     *
+     * @param  list<string>  $lines
+     */
+    public static function sentences(array $lines): string
+    {
+        $sentences = [];
+        foreach ($lines as $line) {
+            foreach (preg_split('/\R/u', $line) ?: [] as $part) {
+                $part = trim((string) preg_replace('/\s+/u', ' ', $part));
+                if ($part !== '') {
+                    $sentences[] = preg_match('/[.!?:;,…]$/u', $part) === 1 ? $part : $part.'.';
+                }
+            }
+        }
+
+        return implode(' ', $sentences);
     }
 
     /**

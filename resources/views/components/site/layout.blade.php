@@ -5,10 +5,11 @@
     menu is changed in its own window (Phase 5).
 
     <x-site.layout :shared="$shared" :edit="$edit" :title="$title" :description="$description"> … </x-site.layout>
+    noindex keeps the page out of search engines (the search page).
 
     $shared: what App\Cms\Draw gives every template.
 --}}
-@props(['shared', 'edit' => null, 'title' => '', 'description' => ''])
+@props(['shared', 'edit' => null, 'title' => '', 'description' => '', 'noindex' => false])
 @php($spoken = is_array($shared['spoken'] ?? null) ? $shared['spoken'] : [])
 <!DOCTYPE html>
 <html lang="en-GB" @if ($edit !== null) data-cms-canvas @endif>
@@ -18,6 +19,9 @@
     <title>{{ $title }}</title>
     @if (trim($description) !== '')
         <meta name="description" content="{{ $description }}">
+    @endif
+    @if ($noindex)
+        <meta name="robots" content="noindex">
     @endif
     <x-site.font-preload />
     @vite(['resources/css/site.css', 'resources/js/site.ts'])

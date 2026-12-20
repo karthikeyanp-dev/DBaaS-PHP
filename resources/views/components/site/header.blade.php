@@ -8,6 +8,9 @@
     a button that opens the whole menu, made of <details>, so it opens without the script too. The contact bar needs an
     email address, a phone number and a phone link (docs/site-behaviour.md, "Header, footer and cookies").
 
+    The search link is a magnifying glass before the button, and on phones the last line of the menu. Its words are
+    wording.search.linkLabel: read out for the glass, shown in the phone menu; without them there is no search link.
+
     <x-site.header :shared="$shared" />
 --}}
 @props(['shared'])
@@ -21,6 +24,8 @@
     $hasContacts = trim((string) ($site['email'] ?? '')) !== '' && trim((string) ($site['phone'] ?? '')) !== ''
         && trim((string) ($site['phoneLink'] ?? '')) !== '';
     $note = trim((string) ($site['topBarNote'] ?? ''));
+    $searchLabel = trim((string) ($shared['wording']['search']['linkLabel'] ?? ''));
+    $onSearch = ($shared['current'] ?? null) === '/search';
     $subMenu = fn (array $item): string => str_replace('{name}', (string) ($item['link']['label'] ?? ''), (string) ($spoken['subMenu'] ?? ''));
 @endphp
 <header class="contents">
@@ -80,6 +85,13 @@
                 </nav>
             @endif
 
+            @if ($searchLabel !== '')
+                <a href="/search" aria-label="{{ $searchLabel }}" @if ($onSearch) aria-current="page" @endif
+                    @class(['-mr-14 ml-auto hidden size-44 shrink-0 items-center justify-center rounded-full no-underline transition hover:bg-tint hover:text-brand 1120:flex', 'text-brand' => $onSearch, 'text-ink' => ! $onSearch])>
+                    <x-cms.icon name="search" class="size-20 shrink-0" />
+                </a>
+            @endif
+
             @if ($hasButton)
                 <a href="{{ $button['href'] }}" @if ($button['newTab'] ?? false) target="_blank" rel="noopener" @endif
                     class="ml-auto hidden shrink-0 items-center gap-8 rounded-full bg-brand px-22 py-12 text-small font-semibold whitespace-nowrap text-white no-underline transition hover:bg-brand-hover hover:text-white 1120:inline-flex">
@@ -88,7 +100,7 @@
                 </a>
             @endif
 
-            @if ($items !== [] || $hasButton)
+            @if ($items !== [] || $hasButton || $searchLabel !== '')
                 <details class="group ml-auto 1120:hidden" data-phone-menu>
                     <summary class="flex size-48 cursor-pointer list-none items-center justify-center rounded-chip bg-deep text-white [&::-webkit-details-marker]:hidden">
                         <x-cms.icon name="menu" class="size-22 group-open:hidden" />
@@ -121,6 +133,17 @@
                                     @endif
                                 </li>
                             @endforeach
+                            @if ($searchLabel !== '')
+                                <li class="border-b border-line">
+                                    <a href="/search" @if ($onSearch) aria-current="page" @endif @class([
+                                        'flex items-center gap-10 py-12 text-base no-underline hover:text-brand',
+                                        'font-semibold text-brand' => $onSearch,
+                                        'font-medium text-ink' => ! $onSearch,
+                                    ])>
+                                        <x-cms.icon name="search" class="size-18 shrink-0" />{{ $searchLabel }}
+                                    </a>
+                                </li>
+                            @endif
                             @if ($hasButton)
                                 <li class="pt-20">
                                     <a href="{{ $button['href'] }}" @if ($button['newTab'] ?? false) target="_blank" rel="noopener" @endif
