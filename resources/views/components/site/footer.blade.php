@@ -16,6 +16,8 @@
     $phone = trim((string) ($site['phone'] ?? ''));
     $policies = is_array($menu['policyLinks'] ?? null) ? $menu['policyLinks'] : [];
     $copyright = trim((string) ($menu['copyrightText'] ?? ''));
+    // The link to change the cookie choice, beside the policies; resources/js/cookies.ts shows it.
+    $cookies = \App\Cms\CookieNotice::of($site);
 @endphp
 <footer class="bg-deep text-on-dark-2">
     <div class="mx-auto max-w-page px-24 pt-72 pb-32">
@@ -86,15 +88,20 @@
             </div>
         @endif
 
-        @if ($copyright !== '' || $policies !== [])
+        @if ($copyright !== '' || $policies !== [] || $cookies !== null)
             <div class="mt-28 flex flex-wrap justify-between gap-16 border-t border-deep-line pt-24 text-14">
                 <p>{{ $copyright }}</p>
-                @if ($policies !== [])
+                @if ($policies !== [] || $cookies !== null)
                     <nav aria-label="{{ $spoken['policies'] ?? '' }}">
                         <ul class="flex flex-wrap gap-x-18 gap-y-8">
                             @foreach ($policies as $link)
                                 <li><x-site.menu-link :item="$link" class="text-on-dark-2 no-underline hover:text-white" /></li>
                             @endforeach
+                            @if ($cookies !== null)
+                                <li hidden data-cookie-settings>
+                                    <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-14 text-on-dark-2 hover:text-white">{{ $cookies['footerLabel'] }}</button>
+                                </li>
+                            @endif
                         </ul>
                     </nav>
                 @endif

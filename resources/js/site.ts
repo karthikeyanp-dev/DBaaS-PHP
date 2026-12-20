@@ -1,9 +1,11 @@
 // The website's own script. Pages must work without it: it only improves what the server has drawn.
 
+import { startCookies } from './cookies';
 import { startForms } from './forms';
 
 document.documentElement.classList.add('js');
 
+startCookies();
 startForms();
 
 // The drop-downs of the menu bar open under the mouse and with their arrow button, and close when the mouse or the

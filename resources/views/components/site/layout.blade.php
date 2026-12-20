@@ -1,8 +1,8 @@
 {{--
     The frame of every page of the website: the head, the skip link, the header with its contact bar, the page itself,
-    the footer and the bar at the bottom of phones. In the editor's canvas ($edit set) it adds the canvas's script and
-    styles (resources/js/canvas.ts); visitors get neither. The header and footer are drawn but not changed here: the
-    menu is changed in its own window (Phase 5).
+    the footer and the bar at the bottom of phones, and for visitors the cookie notice. In the editor's canvas ($edit
+    set) it adds the canvas's script and styles (resources/js/canvas.ts); visitors get neither. The header and footer
+    are drawn but not changed here: the menu is changed in its own window (Phase 5).
 
     <x-site.layout :shared="$shared" :edit="$edit" :title="$title" :description="$description"> … </x-site.layout>
     noindex keeps the page out of search engines (the search page).
@@ -32,6 +32,9 @@
 <body>
     @if (trim((string) ($spoken['skipLink'] ?? '')) !== '')
         <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-16 focus:left-16 focus:z-50 focus:rounded-12 focus:bg-white focus:px-16 focus:py-12 focus:font-semibold focus:text-brand focus:shadow-lift">{{ $spoken['skipLink'] }}</a>
+    @endif
+    @if ($edit === null)
+        <x-site.cookie-notice :notice="\App\Cms\CookieNotice::of(is_array($shared['site'] ?? null) ? $shared['site'] : [])" />
     @endif
     <x-site.header :shared="$shared" />
     <main id="main" tabindex="-1" class="outline-none">
