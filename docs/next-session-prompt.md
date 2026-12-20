@@ -75,7 +75,8 @@ ideally someone from the client, try it on the host and say it is easy.** Then t
 - **PHP runs only in the `app` container:** `docker compose exec app composer …`, `docker compose exec app php artisan …`.
   `vendor/` is in this folder. In Git Bash put `MSYS_NO_PATHCONV=1` in front when an argument is a container path.
 - **Run artisan commands that write files as the web server's user,** `docker compose exec -u www-data app php artisan …`
-  (add `-e HOME=/tmp` for `tinker`). A folder or file made by root in `.local/data/storage` or the page cache cannot be
+  (for `tinker` add `-e HOME=/tmp`, and in Git Bash `MSYS_NO_PATHCONV=1` in front, or psysh makes a folder named
+  `C:` inside this one). A folder or file made by root in `.local/data/storage` or the page cache cannot be
   written by Apache afterwards: on 20 Dec 2026 a root-owned `storage/framework/page-cache` stopped publishing ("The page
   cache could not be locked") and a root-owned `laravel.log` would have stopped error logging. Pest runs as root but only
   appends to files that exist.
