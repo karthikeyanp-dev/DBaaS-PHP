@@ -9,6 +9,7 @@
 @source '../views';
 @source not '../views/editor';
 @source '../js/site.ts';
+@source '../js/forms.ts';
 
 @layer base {
     body {
