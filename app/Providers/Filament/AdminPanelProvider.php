@@ -6,6 +6,7 @@ use App\Auth\AdminAppAuthentication;
 use App\Filament\Auth\RequestReset;
 use App\Filament\Auth\SetUpApp;
 use App\Filament\Auth\SignIn;
+use App\Filament\Widgets\FailedEmails;
 use App\Http\Middleware\EndStaleSessions;
 use App\Http\Middleware\RequireFinishedCode;
 use Filament\Http\Middleware\Authenticate;
@@ -54,7 +55,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
-            ->widgets([])
+            ->widgets([FailedEmails::class])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,

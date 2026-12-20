@@ -3,10 +3,13 @@
 use App\Auth\CodeStep;
 use App\Http\Middleware\EndStaleSessions;
 use App\Models\Document;
+use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\Enquiries;
+use Tests\Support\MediaFiles;
 use Tests\Support\Pages;
 
 /*
@@ -42,14 +45,29 @@ const FOR_EDITORS = [
     'admin/editor/upload',
 ];
 
-// Addresses that need a page to open: {doc} is the page of the test.
+// Admin addresses for admins only. Every admin address is in one of these lists.
+const FOR_ADMINS = [
+    'admin/people',
+    'admin/enquiries',
+    'admin/enquiries/{record}',
+    'admin/enquiries/{submission}/file',
+];
+
+// Addresses that need a page or an enquiry to open: {doc} is the page of the test, {enquiry} its CV enquiry.
 const EXAMPLES = [
     'admin/editor' => '/admin/editor?page=home',
     'admin/editor/canvas' => '/admin/editor/canvas?doc={doc}',
     'admin/editor/changes' => '/admin/editor/changes?doc={doc}',
+    'admin/enquiries/{record}' => '/admin/enquiries/{enquiry}',
+    'admin/enquiries/{submission}/file' => '/admin/enquiries/{enquiry}/file',
 ];
 
-beforeEach(fn () => Pages::make(live: true));
+beforeEach(function () {
+    Pages::make(live: true);
+    MediaFiles::useTemporaryFolders();
+    Enquiries::cv();
+});
+afterEach(fn () => MediaFiles::removeTemporaryFolders());
 
 /**
  * @return list<RouteDefinition>
@@ -71,6 +89,7 @@ function guardedAddresses(): array
 {
     $addresses = [];
     $document = (string) Document::query()->value('id');
+    $enquiry = (string) Submission::query()->value('id');
 
     foreach (adminRoutes() as $route) {
         if (in_array($route->uri(), [...OPEN_ADDRESSES, ...SIGNED_IN_ONLY], true)) {
@@ -79,9 +98,9 @@ function guardedAddresses(): array
 
         $method = in_array('GET', $route->methods(), true) ? 'GET' : 'POST';
         expect($method === 'GET' || in_array('POST', $route->methods(), true))->toBeTrue("Add a walk for {$route->uri()}: it is neither GET nor POST.");
-        expect($route->parameterNames())->toBe([], "Add an example address for {$route->uri()}: it has parameters.");
+        expect($route->parameterNames() === [] || isset(EXAMPLES[$route->uri()]))->toBeTrue("Add an example address for {$route->uri()}: it has parameters.");
 
-        $addresses[] = [$method, str_replace('{doc}', $document, EXAMPLES[$route->uri()] ?? '/'.$route->uri())];
+        $addresses[] = [$method, str_replace(['{doc}', '{enquiry}'], [$document, $enquiry], EXAMPLES[$route->uri()] ?? '/'.$route->uri())];
     }
 
     return $addresses;
@@ -105,7 +124,7 @@ function signIn(User $person, bool $withCode = true): void
 }
 
 it('knows every admin address', function () {
-    $known = [...OPEN_ADDRESSES, ...SIGNED_IN_ONLY, ...FOR_EDITORS, 'admin/people'];
+    $known = [...OPEN_ADDRESSES, ...SIGNED_IN_ONLY, ...FOR_EDITORS, ...FOR_ADMINS];
 
     foreach (adminRoutes() as $route) {
         expect(in_array($route->uri(), $known, true))->toBeTrue("Decide who may open {$route->uri()} and list it in this test.");

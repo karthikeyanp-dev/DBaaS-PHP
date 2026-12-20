@@ -5,6 +5,7 @@
 // code for admins. Roles are checked by policies in each one. Public pages are in routes/site.php, without a session.
 
 use App\Http\Controllers\Admin\EditorController;
+use App\Http\Controllers\Admin\EnquiryFileController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
@@ -16,4 +17,7 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): 
     Route::post('editor/save', [EditorController::class, 'save'])->name('editor.save');
     Route::post('editor/publish', [EditorController::class, 'publish'])->name('editor.publish');
     Route::post('editor/upload', [EditorController::class, 'upload'])->name('editor.upload');
+
+    // The CV or attachment of an enquiry: admins only, as a download (App\Policies\SubmissionPolicy).
+    Route::get('enquiries/{submission}/file', EnquiryFileController::class)->name('enquiries.file');
 });

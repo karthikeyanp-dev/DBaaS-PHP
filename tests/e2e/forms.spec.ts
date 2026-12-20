@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { signInAsAdmin } from './support';
 
 // The forms the way a visitor meets them, on the prepared pages: checked in the browser first, sent without leaving the
 // page, and in the inbox (Mailpit, http://localhost:8027) within seconds. Without JavaScript they work too: the page
@@ -90,7 +92,9 @@ test('the contact form names every problem, leads to each field, and is sent to 
         .toBe(true);
 });
 
-test('a CV is sent with its file, and a file that is not a CV is refused before anything is sent', async ({ page }) => {
+test('a CV is sent with its file, and an admin finds it under Enquiries and downloads it', async ({ page }) => {
+    // A visitor, the inbox and an admin with the code step: three times the usual time.
+    test.slow();
     const email = visitor('cv');
     await page.goto('/careers');
     const form = page.locator('form#f-cv');
@@ -107,6 +111,18 @@ test('a CV is sent with its file, and a file that is not a CV is refused before 
 
     await expect(form.locator('[data-form-done]')).toBeFocused(ANSWER);
     await expect.poll(async () => (await inboxOf(email)).length, ANSWER).toBe(1);
+
+    await signInAsAdmin(page);
+    await page.goto('/admin/enquiries');
+    await page.getByText(email).click();
+    await expect(page).toHaveURL(/\/admin\/enquiries\/[0-9A-Z]{26}$/, ANSWER);
+    await expect(page.getByText('Ada Lovelace CV.pdf')).toBeVisible();
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download the CV' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('Ada Lovelace CV.pdf');
+    expect(await readFile(await file.path())).toEqual(pdf);
 });
 
 test('a certificate sent by WhatsApp needs a phone number', async ({ page }) => {
