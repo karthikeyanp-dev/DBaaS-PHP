@@ -9,7 +9,7 @@ use App\Cms\Section;
 return Section::define('cardsGrid', 'Cards')
     ->fields([
         'intro' => Field::heading(),
-        'cards' => Field::list('Cards')->min(1)->max(12)->item([
+        'cards' => Field::list('Cards')->one('Card')->min(1)->max(12)->item([
             'icon' => Field::icon(),
             'title' => Field::text('Title')->max(120)->required(),
             'text' => Field::paragraph('Text')->max(600),

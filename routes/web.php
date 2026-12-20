@@ -4,8 +4,16 @@
 // 'web' and 'admin' middleware groups (bootstrap/app.php): signed in, the session limits, a finished authenticator
 // code for admins. Roles are checked by policies in each one. Public pages are in routes/site.php, without a session.
 
+use App\Http\Controllers\Admin\EditorController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function (): void {
-    // The editor's addresses come in Phase 2.
+    // The editor: its page, the page drawn from the draft in its iframe, and what it saves, publishes and fetches.
+    Route::get('editor', [EditorController::class, 'show'])->name('editor');
+    Route::get('editor/canvas', [EditorController::class, 'canvas'])->name('editor.canvas');
+    Route::get('editor/changes', [EditorController::class, 'changes'])->name('editor.changes');
+    Route::get('editor/pictures', [EditorController::class, 'pictures'])->name('editor.pictures');
+    Route::post('editor/save', [EditorController::class, 'save'])->name('editor.save');
+    Route::post('editor/publish', [EditorController::class, 'publish'])->name('editor.publish');
+    Route::post('editor/upload', [EditorController::class, 'upload'])->name('editor.upload');
 });

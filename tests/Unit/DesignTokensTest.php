@@ -1,14 +1,25 @@
 <?php
 
 /*
-| The design tokens in resources/css/site.css against design/README.md and the mockups. The README is read, not
+| The design tokens in resources/css/theme.css against design/README.md and the mockups. The README is read, not
 | copied here, so a change on either side fails until both agree. Values the README does not list must at least be
 | values the mockups use, or settled in docs/decisions.md.
 */
 
-function siteCss(): string
+function themeCss(): string
 {
-    return (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/site.css');
+    return (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/theme.css');
+}
+
+/** @return array<string, string> file name => contents, for every stylesheet of the website and the editor */
+function stylesheets(): array
+{
+    $sheets = [];
+    foreach (glob(dirname(__DIR__, 2).'/resources/css/*.css') ?: [] as $file) {
+        $sheets[basename($file)] = (string) file_get_contents($file);
+    }
+
+    return $sheets;
 }
 
 function designReadme(): string
@@ -19,7 +30,7 @@ function designReadme(): string
 /** @return array<string, string> token name without the leading dashes => value, from the @theme block */
 function themeTokens(): array
 {
-    preg_match('/@theme\s*\{(.*?)\n\}/s', siteCss(), $block);
+    preg_match('/@theme\s*\{(.*?)\n\}/s', themeCss(), $block);
     $body = preg_replace('#/\*.*?\*/#s', '', $block[1] ?? '') ?? '';
     preg_match_all('/--([a-z0-9*-]+)\s*:\s*([^;]+);/', $body, $matches, PREG_SET_ORDER);
 
@@ -81,11 +92,15 @@ it('has no colour the README and the decisions do not name', function () {
     }
 });
 
-it('has no colour written anywhere else in the stylesheet', function () {
-    $outside = preg_replace('/@theme\s*\{.*?\n\}/s', '', siteCss()) ?? '';
-    $outside = preg_replace('#/\*.*?\*/#s', '', $outside) ?? '';
+it('has no colour written anywhere else in the stylesheets, the editor\'s included', function () {
+    expect(stylesheets())->toHaveKeys(['theme.css', 'site.css', 'fonts.css']);
 
-    expect($outside)->not->toMatch('/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i');
+    foreach (stylesheets() as $name => $css) {
+        $outside = preg_replace('/@theme\s*\{.*?\n\}/s', '', $css) ?? '';
+        $outside = preg_replace('#/\*.*?\*/#s', '', $outside) ?? '';
+
+        expect($outside)->not->toMatch('/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i', $name);
+    }
 });
 
 it('has the type of the README', function () {
@@ -122,7 +137,7 @@ it('has the type of the README', function () {
 
 it('changes the type at 640 px and below as the README says', function () {
     preg_match('/At 640 px and below: h1 (\d+) px, h2 (\d+) px, lead (\d+) px/', designReadme(), $phone);
-    preg_match('/@media \(width < 641px\)\s*\{\s*:root\s*\{(.*?)\}/s', siteCss(), $block);
+    preg_match('/@media \(width < 641px\)\s*\{\s*:root\s*\{(.*?)\}/s', themeCss(), $block);
 
     expect($block[1] ?? '')
         ->toContain("--text-h1-home: {$phone[1]}px;")

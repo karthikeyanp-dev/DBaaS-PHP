@@ -36,13 +36,13 @@ final class Hero
                     ->when(...$beside('video')),
                 'stats' => Field::group([
                     'title' => Field::text('Title')->max(80),
-                    'items' => Field::list('Figures')->max(6)->item([
+                    'items' => Field::list('Figures')->one('Figure')->max(6)->item([
                         'label' => Field::text('What it is')->max(60)->required(),
                         'value' => Field::text('Figure')->max(20)->required(),
                     ]),
                 ], 'Key figures')->when(...$beside('stats')),
                 'badges' => Field::references('certificate', 'Certificates')->max(9)->when(...$beside('badges')),
-                'contactCards' => Field::list('Contact cards')->max(4)->item([
+                'contactCards' => Field::list('Contact cards')->one('Contact card')->max(4)->item([
                     'kind' => Field::choice(['email' => 'Email', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp'], 'Way to get in touch')
                         ->required()->help('The address and the number come from the company details.'),
                     'label' => Field::text('Words')->max(60)->required(),

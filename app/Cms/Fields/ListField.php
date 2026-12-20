@@ -23,10 +23,20 @@ class ListField extends Field
 
     protected int $max = 100;
 
+    /** What one item is called in the editor ("Card 2 of 4", "Move card 2"). */
+    protected string $one = 'Item';
+
     /** @param  array<string, Field>  $fields */
     public function item(array $fields): static
     {
         $this->item = $fields;
+
+        return $this;
+    }
+
+    public function one(string $name): static
+    {
+        $this->one = $name;
 
         return $this;
     }
@@ -154,6 +164,7 @@ class ListField extends Field
     protected function details(): array
     {
         return [
+            'one' => $this->one,
             'min' => $this->min ?: null,
             'max' => $this->max,
             'item' => array_map(fn (Field $field) => $field->describe(), $this->item),

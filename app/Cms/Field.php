@@ -146,7 +146,7 @@ abstract class Field
     /** Up to two buttons, each an item of its own so it can be moved and hidden. */
     public static function buttons(int $max = 2): ListField
     {
-        return self::list('Buttons')->max($max)->item([
+        return self::list('Buttons')->one('Button')->max($max)->item([
             'link' => self::link('Button')->required(),
         ]);
     }

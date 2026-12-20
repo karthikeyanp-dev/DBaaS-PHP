@@ -1,0 +1,162 @@
+/*
+ * The editor's marks on the page it shows (the canvas): what can be typed into, pictures that can be replaced, items
+ * that can be moved, and what visitors do not see. Loaded on top of site.css in the canvas only; visitors never get it.
+ * resources/js/canvas.ts makes the parts editable and adds the bars of the items.
+ */
+[data-cms-canvas] [data-cms-editable] {
+    border-radius: 4px;
+    cursor: text;
+    outline: none;
+    transition: box-shadow 150ms;
+}
+
+[data-cms-canvas] [data-cms-editable]:hover {
+    box-shadow: 0 0 0 2px var(--color-outline);
+}
+
+[data-cms-canvas] [data-cms-editable]:focus {
+    box-shadow: 0 0 0 2px var(--color-brand);
+}
+
+/* An empty text shows what it is for, as a hint. */
+[data-cms-canvas] [data-cms-editable]:empty::before {
+    content: attr(data-placeholder);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+[data-cms-canvas] [data-cms-editable]:empty {
+    display: inline-block;
+    min-width: 2ch;
+}
+
+[data-cms-canvas] [data-cms-pick] {
+    position: relative;
+    cursor: pointer;
+}
+
+[data-cms-canvas] [data-cms-pick]:hover,
+[data-cms-canvas] [data-cms-pick]:focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: -3px;
+}
+
+[data-cms-canvas] [data-cms-pick] .cms-pick-label {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 4;
+    border-radius: 9999px;
+    background: var(--color-white);
+    color: var(--color-deep);
+    font-size: var(--text-14);
+    font-weight: var(--font-weight-semibold);
+    opacity: 0;
+    padding: 4px 12px;
+    pointer-events: none;
+    transition: opacity 150ms;
+}
+
+[data-cms-canvas] [data-cms-pick]:hover .cms-pick-label,
+[data-cms-canvas] [data-cms-pick]:focus-visible .cms-pick-label {
+    opacity: 1;
+}
+
+/* Hidden from visitors: still drawn here, paler, with a label. */
+[data-cms-canvas] [data-cms-hidden] {
+    opacity: 0.55;
+}
+
+[data-cms-canvas] [data-cms-item],
+[data-cms-canvas] [data-cms-section] {
+    position: relative;
+}
+
+[data-cms-canvas] [data-cms-hidden]::before {
+    content: 'Hidden from visitors';
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    z-index: 4;
+    border-radius: 9999px;
+    background: var(--color-deep);
+    color: var(--color-white);
+    font-size: var(--text-14);
+    padding: 2px 10px;
+}
+
+/* The bar of an item: move it with the mouse, the keyboard or the two arrows. */
+.cms-bar {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms;
+}
+
+.cms-bar[data-above] {
+    top: auto;
+    right: 0;
+    bottom: 100%;
+    margin-bottom: 4px;
+}
+
+[data-cms-item]:hover > .cms-bar,
+[data-cms-item]:focus-within > .cms-bar,
+.cms-bar:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.cms-bar button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background: var(--color-white);
+    color: var(--color-deep);
+    cursor: pointer;
+}
+
+.cms-bar button:hover {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+}
+
+.cms-bar button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.cms-bar button:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+}
+
+.cms-bar .cms-move {
+    cursor: grab;
+}
+
+.cms-bar svg {
+    width: 16px;
+    height: 16px;
+}
+
+.cms-bar .cms-earlier svg {
+    transform: rotate(180deg);
+}
+
+/* While an item is dragged: where it would go, and the item itself. */
+[data-cms-canvas] .cms-ghost {
+    opacity: 0.35;
+}
+
+[data-cms-canvas] .cms-dragged {
+    box-shadow: var(--shadow-lift);
+}

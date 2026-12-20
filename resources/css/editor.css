@@ -1,0 +1,39 @@
+/*
+ * The editor's own stylesheet (BUILD-PLAN.md, architecture 2): its bar, windows and messages, around the page it shows
+ * in an iframe. The page itself keeps the website's site.css, with canvas.css on top. Same tokens as the website.
+ */
+@import 'tailwindcss' source(none);
+@import './theme.css';
+@import './fonts.css';
+
+@source '../views/editor';
+
+@layer base {
+    body {
+        color: var(--color-body);
+        font-family: var(--font-body);
+        font-size: var(--text-16);
+        line-height: var(--text-16--line-height);
+    }
+
+    h1,
+    h2,
+    h3 {
+        color: var(--color-ink);
+        font-family: var(--font-heading);
+        letter-spacing: var(--tracking-heading);
+    }
+
+    dialog::backdrop {
+        background: color-mix(in srgb, var(--color-deep) 55%, transparent);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 2px;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
