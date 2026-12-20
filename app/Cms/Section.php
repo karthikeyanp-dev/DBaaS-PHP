@@ -158,7 +158,7 @@ final class Section
      */
     public function create(?array $values = null): array
     {
-        $values = Shape::withIds($this->all(), [...Shape::defaults($this->all()), ...($values ?? $this->sample)]);
+        $values = Shape::withIds($this->all(), Shape::filled($this->all(), $values ?? $this->sample));
         unset($values['id'], $values['type'], $values['hidden']);
 
         return ['id' => Ids::new(), 'type' => $this->type, 'hidden' => false, ...$values];

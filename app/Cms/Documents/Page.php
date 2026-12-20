@@ -16,9 +16,5 @@ return DocumentType::define('page', 'Page')
         'parent' => Field::reference('page', 'Page above this one')->help('For the breadcrumb.'),
         'hero' => Field::section(Hero::section()),
         'sections' => Field::sections(),
-        'seo' => Field::group([
-            'title' => Field::text('Title in search results')->max(120),
-            'description' => Field::text('Description in search results')->max(400),
-            'image' => Field::picture('Picture when the page is shared'),
-        ], 'Search engines and sharing'),
+        'seo' => Field::seo(),
     ]);

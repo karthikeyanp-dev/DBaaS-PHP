@@ -15,6 +15,9 @@ class ReferencesField extends Field
 {
     protected int $max = 100;
 
+    /** @var list<string> */
+    protected array $only = [];
+
     public function __construct(public readonly string $to, string $label = '')
     {
         parent::__construct($label);
@@ -25,6 +28,24 @@ class ReferencesField extends Field
         $this->max = $items;
 
         return $this;
+    }
+
+    /**
+     * Only entries of these kinds can be chosen, such as the client logos. The page leaves out any other.
+     *
+     * @param  list<string>  $kinds
+     */
+    public function only(array $kinds): static
+    {
+        $this->only = $kinds;
+
+        return $this;
+    }
+
+    /** @return list<string> */
+    public function kinds(): array
+    {
+        return $this->only;
     }
 
     public function kind(): string
@@ -57,6 +78,6 @@ class ReferencesField extends Field
 
     protected function details(): array
     {
-        return ['to' => $this->to, 'max' => $this->max];
+        return ['to' => $this->to, 'max' => $this->max, 'only' => $this->only ?: null];
     }
 }

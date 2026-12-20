@@ -72,7 +72,7 @@ final class DocumentType
     public function create(array $values): array
     {
         /** @var array<string, mixed> */
-        return Shape::withIds($this->fields, [...Shape::defaults($this->fields), ...$values]);
+        return Shape::withIds($this->fields, Shape::filled($this->fields, $values));
     }
 
     /** @return array<string, mixed> */

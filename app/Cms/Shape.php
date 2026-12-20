@@ -2,6 +2,9 @@
 
 namespace App\Cms;
 
+use App\Cms\Fields\GroupField;
+use App\Cms\Fields\SectionField;
+
 /** Checks an object (a section, a group, a list item) against the fields that may be in it. */
 final class Shape
 {
@@ -52,14 +55,32 @@ final class Shape
     }
 
     /**
+     * The values with the default of every field that is left out, also inside groups and the top of the page, such
+     * as the words for screen readers in the menu. Lists are not filled: their items come with their values.
+     *
      * @param  array<string, Field>  $fields
-     * @return array<string, mixed> the default of every field that has one
+     * @param  array<array-key, mixed>  $values
+     * @return array<array-key, mixed>
      */
-    public static function defaults(array $fields): array
+    public static function filled(array $fields, array $values): array
     {
-        $values = [];
         foreach ($fields as $name => $field) {
-            if ($field->defaultValue() !== null) {
+            $present = array_key_exists($name, $values) && $values[$name] !== null;
+            $inner = match (true) {
+                $field instanceof GroupField => $field->fields,
+                $field instanceof SectionField => $field->fields(),
+                default => null,
+            };
+
+            if ($inner !== null) {
+                if ($present && ! is_array($values[$name])) {
+                    continue;
+                }
+                $filled = self::filled($inner, $present ? $values[$name] : []);
+                if ($present || $filled !== []) {
+                    $values[$name] = $filled;
+                }
+            } elseif (! $present && $field->defaultValue() !== null) {
                 $values[$name] = $field->defaultValue();
             }
         }

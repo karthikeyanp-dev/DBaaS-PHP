@@ -33,8 +33,8 @@ abstract class Field
 
     protected ?string $help = null;
 
-    /** @var array{field: string, values: list<string>}|null */
-    protected ?array $when = null;
+    /** @var list<array{field: string, values: list<string>}> */
+    protected array $when = [];
 
     protected mixed $default = null;
 
@@ -158,6 +158,12 @@ abstract class Field
             ->default($default);
     }
 
+    /** white or tint: for the sections that are drawn for light backgrounds only. */
+    public static function lightBackground(string $default = 'white'): ChoiceField
+    {
+        return self::choice(['white' => 'White', 'tint' => 'Light tint'], 'Background')->default($default);
+    }
+
     /** A name for links such as /it-services#catalogue. */
     public static function anchor(): TextField
     {
@@ -175,6 +181,29 @@ abstract class Field
             'heading' => self::text('Heading')->max(120),
             'intro' => self::paragraph('Introduction')->max(400),
         ], 'Section heading');
+    }
+
+    /** What search engines and shared links show. The fallbacks are in docs/site-behaviour.md, "Pages, breadcrumbs and SEO". */
+    public static function seo(): GroupField
+    {
+        return self::group([
+            'title' => self::text('Title in search results')->max(120),
+            'description' => self::text('Description in search results')->max(400),
+            'image' => self::picture('Picture when the page is shared'),
+        ], 'Search engines and sharing');
+    }
+
+    /** An email address. */
+    public static function email(string $label = 'Email address'): TextField
+    {
+        return self::text($label)->max(254)
+            ->pattern('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', 'Type an email address, such as name@example.com.');
+    }
+
+    /** One line of words, as the lists of choices in the forms hold them. */
+    public static function options(string $label, string $one = 'Choice'): ListField
+    {
+        return self::list($label)->one($one)->max(60)->item(['label' => self::text('Choice')->max(120)->required()]);
     }
 
     // Settings shared by every kind.
@@ -196,13 +225,15 @@ abstract class Field
 
     /**
      * Asked for only when another field beside it has one of the given values: the hero asks for a video only when it
-     * shows a video. Otherwise it is not required, and what it holds is kept but not drawn.
+     * shows a video. Otherwise it is not required, and what it holds is kept but not drawn. Called again, every rule
+     * must hold: the steps beside a form need both the right form and the tick to show them.
      *
-     * @param  string|list<string>  $values
+     * @param  string|bool|list<string|bool>  $values
      */
-    public function when(string $field, string|array $values): static
+    public function when(string $field, string|bool|array $values): static
     {
-        $this->when = ['field' => $field, 'values' => (array) $values];
+        $values = array_map(fn (string|bool $value) => is_bool($value) ? ($value ? '1' : '0') : $value, (array) $values);
+        $this->when[] = ['field' => $field, 'values' => $values];
 
         return $this;
     }
@@ -227,13 +258,16 @@ abstract class Field
     /** @param  array<array-key, mixed>  $siblings  the values beside this field */
     public function applies(array $siblings): bool
     {
-        if ($this->when === null) {
-            return true;
+        foreach ($this->when as $rule) {
+            $value = $siblings[$rule['field']] ?? null;
+            $value = is_bool($value) ? ($value ? '1' : '0') : $value;
+
+            if (! is_scalar($value) || ! in_array((string) $value, $rule['values'], true)) {
+                return false;
+            }
         }
 
-        $value = $siblings[$this->when['field']] ?? null;
-
-        return is_scalar($value) && in_array((string) $value, $this->when['values'], true);
+        return true;
     }
 
     /** The name of the kind, as the editor knows it. */
@@ -293,7 +327,7 @@ abstract class Field
             'label' => $this->label,
             'required' => $this->required ?: null,
             'help' => $this->help,
-            'when' => $this->when,
+            'when' => $this->when ?: null,
             'default' => $this->default,
             ...$this->details(),
         ], fn (mixed $value) => $value !== null);

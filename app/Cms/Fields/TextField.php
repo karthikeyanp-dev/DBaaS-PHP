@@ -14,6 +14,11 @@ class TextField extends Field
 
     protected string $patternMessage = '';
 
+    /** @var (\Closure(string): bool)|null */
+    protected ?\Closure $test = null;
+
+    protected string $testMessage = '';
+
     public function max(int $characters): static
     {
         $this->max = $characters;
@@ -25,6 +30,19 @@ class TextField extends Field
     {
         $this->pattern = $regex;
         $this->patternMessage = $message;
+
+        return $this;
+    }
+
+    /**
+     * A test that a pattern cannot express, such as "the address of a video on YouTube or Vimeo".
+     *
+     * @param  \Closure(string): bool  $test
+     */
+    public function satisfies(\Closure $test, string $message): static
+    {
+        $this->test = $test;
+        $this->testMessage = $message;
 
         return $this;
     }
@@ -53,6 +71,8 @@ class TextField extends Field
             $problems->add($path, "Use {$this->max} characters at most.");
         } elseif ($this->pattern !== null && $value !== '' && preg_match($this->pattern, $value) !== 1) {
             $problems->add($path, $this->patternMessage);
+        } elseif ($this->test !== null && $value !== '' && ! ($this->test)($value)) {
+            $problems->add($path, $this->testMessage);
         }
     }
 
