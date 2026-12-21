@@ -70,14 +70,14 @@ test('a choice in the settings window is kept, and taking one back reloads the p
     expect(await consentCookie(page)).toBe('v1.analytics:0.functional:0');
 });
 
-test('a choice that cannot be read, or lacks a kind, is asked again', async ({ page }) => {
+test('a choice that cannot be read, or lacks a kind, is asked again', async ({ page, baseURL }) => {
     for (const value of ['v1.analytics:1', 'v2.analytics:1.functional:1', 'nonsense']) {
-        await page.context().addCookies([{ name: 'cookie_consent', value, url: 'http://localhost:8401' }]);
+        await page.context().addCookies([{ name: 'cookie_consent', value, url: baseURL }]);
         await page.goto('/');
         await expect(page.getByRole('region', { name: 'Cookies on this site' })).toBeVisible();
     }
 
-    await page.context().addCookies([{ name: 'cookie_consent', value: 'v1.analytics:1.functional:0', url: 'http://localhost:8401' }]);
+    await page.context().addCookies([{ name: 'cookie_consent', value: 'v1.analytics:1.functional:0', url: baseURL }]);
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'Cookies on this site' })).toBeHidden();
 });

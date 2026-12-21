@@ -17,6 +17,7 @@
         "services:down": "docker compose down"
     },
     "devDependencies": {
+        "@axe-core/playwright": "4.14.1",
         "@playwright/test": "1.66.0",
         "@tailwindcss/vite": "4.3.5",
         "alpinejs": "3.17.6",
