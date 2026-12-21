@@ -1,7 +1,7 @@
 # Prompt for the next session
 
 Start the session in `D:\Workspace\Development\DBaaS-PHP` and type: **"Read docs/next-session-prompt.md and do what it
-says."** Everything below the line is the prompt. When a phase is finished, update "Where things stand", "What Phase 3
+says."** Everything below the line is the prompt. When a phase is finished, update "Where things stand", "What Phase 4
 built" (rename it) and "Do now", so that the next session can start the same way.
 
 ---
@@ -22,62 +22,63 @@ import are the ones that matter now).
 
 - **Phases 0 and 1 are done** and committed on `main` (19 and 20 Dec 2026). Phase 1 was approved at review on 20 Dec 2026.
   There is no remote: do not push.
-- **Phases 2 and 3 are built and committed on `main`** (20 Dec 2026), **ahead of the hosting trial**, on the developer
-  computer only (Arwin's choice, in `docs/decisions.md`). **Neither is done until it has been tried on the host** ("Still to
-  do on the host" below). Phase 3 waits for my review.
+- **Phases 2, 3 and 4 are built and committed on `main`** (20 and 21 Dec 2026), **ahead of the hosting trial**, on the
+  developer computer only (Arwin's choice, in `docs/decisions.md`). Phase 3 was approved at review on 21 Dec 2026.
+  **None of them is done until it has been tried on the host** ("Still to do on the host" below). Phase 4 waits for my
+  review.
 - **The hosting trial has not run on the client's account,** and nothing has run on the host. That needs the client's
   permission and access, which Arwin is arranging (`docs/open-questions.md`). Never touch the client's hosting without my
   go-ahead.
 - `npm run check` passes: Pint, Larastan level 8, the Pest tests on MariaDB 10.11 and again on MySQL 8.4, the TypeScript
   check and the Vite build. `npm run test:e2e` passes in Chromium on the browser-test site, including every address and
-  every width from 320 to 1920 px on all 42 pages.
-- **The local site on 8400 holds the full prepared content** (rebuilt on 20 Dec 2026 with my go-ahead: `migrate:fresh`,
-  `db:seed`, the media, private-store and page-cache folders emptied, then `content:import`). The local admin sets up an
-  authenticator app again at the first sign-in. Rebuilding it again still needs my yes. The browser-test site on 8401 is
-  rebuilt by every `npm run test:e2e`.
-- The decisions of Phases 2 and 3 are in `docs/decisions.md` under "20 Dec 2026: Phase 2, proof of the editor" and
-  "20 Dec 2026: Phase 3, the whole website".
+  every width from 320 to 1920 px on all 42 pages, the four forms, the cookie notice, search, SEO, headers, axe-core's
+  WCAG 2.1 AA rules on every kind of page and the page weight on a phone.
+- **The local site on 8400 holds the full prepared content** (rebuilt on 20 Dec 2026 with my go-ahead). The local admin sets
+  up an authenticator app again at the first sign-in. Rebuilding it again still needs my yes. The browser-test site on 8401
+  is rebuilt by every `npm run test:e2e`.
+- The decisions of Phases 2 to 4 are in `docs/decisions.md` under "20 Dec 2026: Phase 2, proof of the editor", "20 Dec
+  2026: Phase 3, the whole website" and "21 Dec 2026: Phase 4, forms, enquiries and site features".
 
-## What Phase 3 built (checked in the code)
+## What Phase 4 built (checked in the code)
 
 | Part | Where |
 | --- | --- |
-| Content | Every section kind in `app/Cms/Sections/`, the documents in `app/Cms/Documents/` (page, service, policy, site, menu, wording, recipients), tables and models for certificates, logos and vacancies (`App\Models\Certificate`, `Logo`, `Vacancy`, `App\Cms\Entries`) |
-| Import | `php artisan content:import` (`App\Console\Commands\ImportContent`, `App\Cms\Import\ContentImport`, `Import\Markdown`): checks all of `content/` first, then fills empty tables in one transaction and publishes through `GoLive`. `php artisan e2e:reset` uses it for the browser-test site |
-| Pages | `App\Cms\PageData` (one query per kind of thing a page needs), `App\Cms\Draw`, `App\Cms\SiteParts` (header, footer, phone bar), `App\Cms\Breadcrumb`, `App\Cms\PolicyParts`, `App\Cms\Redirects`, `App\Cms\RichTextHtml`, `App\Cms\SearchText`; `App\Http\Controllers\Site\PageController` answers every address, 404 drawn in `bootstrap/app.php` |
-| Templates | `resources/views/site/` (page, policy, not-found), `components/site/` (layout, header, footer, phone bar, breadcrumb, menu), one template per section kind in `resources/views/sections/`, the form parts in `sections/parts/` |
-| Forms (drawn only) | `App\Cms\FormFields`: the one description of the contact, quote, certificate request and CV fields, used by `sections/form.blade.php` now and by the checks in Phase 4. `Draw::formSources()` gives the services and certificates the forms list |
-| Scripts | `resources/js/site.ts`: menu drop-downs, phone menu, video on press, job board team buttons, "Apply now" (`?role=`) and "Request a copy" |
-| Tests | Unit: `FormFieldsTest`, `DesignTokensTest`. Feature: `Cms/ContentImportTest`, `ListEntriesTest`, `SiteFrameTest` (header, footer, addresses, the job board crossing midnight in London), `DrawPageTest` (every section kind is editable). e2e: `addresses.spec.ts` (42 pages, 5 redirects, the 404, no sideways scrolling at the seven widths), `pages.spec.ts` (job board, certificates, questions without script) |
+| Forms | A form is sent to the page that shows it (`App\Http\Controllers\Site\FormController`, `POST /` and `POST /<address>`). `App\Forms\TakeForm` runs the checks in order: origin, honeypot, fields and file (`FormCheck`, `FormFile`, `CompoundFile` for `.doc`), rate limit (`FormLimit`, `VisitorAddress`), Turnstile (`Turnstile`), then saves the enquiry with its delivery rows. `FormAnswer` is what it came to; without JavaScript the page is drawn again with it |
+| Emails | `App\Forms\FormEmails` (team and visitor, plain text and HTML), `App\Forms\Deliveries` (one try after the answer, then `routes/console.php` every minute from cron), `App\Models\Submission`, `Delivery`, `PrivateFile` |
+| Browser | `resources/js/forms.ts`: the same checks as the server, an error summary with links, Turnstile loaded on first contact with a form |
+| Enquiries | `app/Filament/Resources/Enquiries/` (list and one enquiry, admins only, `App\Policies\SubmissionPolicy`), `App\Http\Controllers\Admin\EnquiryFileController` (download, logged in `audit_log` through `App\Models\AuditEntry`), `App\Filament\Widgets\FailedEmails` |
+| Search | `App\Cms\Search` (words, ranking, excerpt), `App\Http\Controllers\Site\SearchController`, `resources/views/site/search.blade.php`; `GoLive` writes rows for the vacancies and certificates a page shows; the magnifying glass in `components/site/header.blade.php` |
+| Cookies | `App\Cms\CookieNotice`, `components/site/cookie-notice.blade.php` (with its small script before the first paint), `resources/js/cookies.ts` (window, footer link, `consent()` and the `cookie-consent` event) |
+| SEO | `App\Cms\Seo` (every head), `App\Media\ShareFiles` (share JPEG and tab PNG), `App\Http\Controllers\Site\SiteFilesController` (`robots.txt`, `sitemap.xml`), the head in `components/site/layout.blade.php` |
+| Headers | `App\Http\Middleware\SecurityHeaders` on every answer; `PageCache::rules()` sends the same for kept pages; `vite.config.ts` writes `public/build/.htaccess` (a year's cache, `nosniff`) |
+| Tests | Feature: `Forms/TakeFormTest`, `FormGuardsTest`, `DeliveriesTest`, `Admin/EnquiriesTest`, `Site/SearchTest`, `CookieNoticeTest`, `SeoTest`. e2e: `forms.spec.ts` (all four forms to Mailpit, the CV downloaded by an admin), `search.spec.ts`, `cookies.spec.ts`, `seo.spec.ts`, `accessibility.spec.ts` (axe-core), `speed.spec.ts` (weight, requests and layout shift on a phone) |
 
-## Still to do on the host (Phases 2 and 3)
+## Still to do on the host (Phases 2, 3 and 4)
 
 Run the tests there; run `content:import`; publish from the editor and measure the time until a visitor sees the change;
-check that the page cache's `.htaccess` rules work on its Apache or LiteSpeed; time a page that is drawn and one that is
-kept (on the Docker stack a drawn page takes about 6 s, see `docs/decisions.md`); ask for a password reset and see the
-email arrive within seconds; and see whether autosave feels quick. *Done when* **you, and ideally someone from the client,
-try it on the host and say it is easy.** Then the estimate is done again.
+check that the page cache's `.htaccess` rules work on its Apache or LiteSpeed (with the security headers), and those of
+`public/build/`; time a page that is drawn and one that is kept; ask for a password reset and see the email arrive within
+seconds; and see whether autosave feels quick. For Phase 4: send all four forms on staging with the client's SMTP,
+Turnstile keys and recipients, measure the time to the inbox (cron every minute?), download a CV as an admin and see that
+an editor cannot, check the share JPEG, the tab PNG and `robots.txt` there, and run the public-site part of the BRD
+checklist (section 15). *Done when* **you, and ideally someone from the client, try it on the host and say it is easy.**
+Then the estimate is done again.
 
-## Phase 4: Forms, first enquiries screen and site features (`BUILD-PLAN.md`, Phases, 4)
+## Phase 5: Full page editor (`BUILD-PLAN.md`, Phases, 5)
 
-- Contact, quote, certificate and CV forms from one description each (fields, browser check, server check). The fields
-  are already described in `App\Cms\FormFields` and drawn by `sections/form.blade.php`, with `method="post"`, the
-  honeypot `website` and `data-form`; nothing receives them yet.
-- Checks in this order: honeypot, then all fields and the file together, then rate limit (database, 5 per address in 10
-  minutes), then Turnstile (5 s limit, fails closed), then save with the delivery rows, then email.
-- File rules for PDF, DOC and DOCX. The DOC check reads the compound file's directory for `WordDocument` and
-  `_VBA_PROJECT`; the DOCX check uses `ZipArchive`.
-- Email as in `BUILD-PLAN.md`, "Architecture, 6": immediate try, a retry per email, failures shown.
-- **Enquiries, first part** (admins only): the list, one enquiry, CV and attachment download (`no-store`, audit log).
-- Search from `search_index`, ranked in PHP by the rules of `docs/site-behaviour.md`, with closed vacancies left out when
-  it searches; the vacancies and certificates a page shows count for that page.
-- Cookie notice; sitemap; robots (search engines kept out unless `SITE_ENV=production`); SEO, Open Graph and schema.org;
-  share JPEG and browser-tab PNG; security headers.
-- Accessibility and speed checks.
+- Gallery; add, drag, copy, hide and delete sections; section options.
+- Menu and footer: the outline window for the main menu, the rest in place.
+- Long text with Lexical, loaded only when a page has one, stored as our own tree, never HTML.
+- Pages screen in Filament: add, copy, delete to the bin, restore, remove for good (admins).
+- Address change: draft and live address, reserved addresses, an automatic redirect at Publish.
+- Search-result preview; publish checks (the warnings of the Next.js version's `src/cms/warnings.ts`, for behaviour only);
+  History and restore; two people on one page.
 
-*Done when* all four forms work on the staging host from the visitor to the inbox and to the Enquiries list. The time to the
-inbox is measured, and a CV can be downloaded by an admin only. The public-site part of the BRD checklist (section 15) also
-passes there. **This shows the public site; it is not a launch.**
+Tests: the old address answers until Publish, the new one only after it, then one 301; one person edits while another
+deletes; undo after somebody else's change; a page and the menu published from a stale Publish window; an editor's rights
+on a page brought back from the bin.
+
+*Done when* any page can be rebuilt from a blank one without a developer.
 
 ## Things to know
 
@@ -121,23 +122,39 @@ passes there. **This shows the public site; it is not a launch.**
 - `composer.json` pins PHP 8.3.0: no PHP 8.4 functions (`array_all`, `array_find`) and no packages that need 8.4.
 - Mail from the app lands in Mailpit, http://localhost:8027.
 - Files go into Git with LF line endings. Before committing, `git ls-files --eol | grep crlf` should print nothing.
+- **Any `npx playwright test` empties and refills the browser-test site first** (`globalSetup`), even when no test file
+  matches. Take screenshots with a plain Node script, not with the test runner, and give tests that draw several pages
+  `test.slow()`.
+- **The browser-test site's admin** (`admin@dbaas.test`) has a known authenticator secret,
+  `ResetBrowserTestSite::ADMIN_APP_SECRET`; `tests/e2e/support.ts` signs in with it (`signInAsAdmin`).
+- **On 21 Dec 2026 the Docker stack became slow for hours:** artisan took 49 s instead of 8, a drawn page 20 to 40 s, a
+  Pest test about 4 s, and listing `vendor/` inside the container 47 s, while the processors and memory were idle.
+  Restarting the two app containers did not help. The folder reaches the containers through Windows' Plan 9 file server
+  (a `dllhost.exe` whose AppID is "Plan9FileSystem"), which had run since 19 Dec and was the one busy process. After
+  the computer had slept and woken, the full Pest run took 6½ minutes again. If it comes back, a restart of Docker Desktop
+  (`wsl --shutdown`) is the likely cure; it also stops the DBaaS-Site containers, so ask first. While
+  it is slow, `composer check` stops Pest at Composer's 20 minute limit: run `vendor/bin/pest` directly instead. Time
+  `docker compose exec app php artisan --version` (about 8 s when well) before changing a test that timed out.
+- **Nothing optional loads before consent.** Whatever comes later (statistics, a chat) reads `consent()` from
+  `resources/js/cookies.ts` first and listens for the `cookie-consent` event.
+- **After changing `SITE_ENV`, empty the page cache** (any publish does it), so kept pages get the right headers.
 - **Ask before adding any package not in the plan's table, and before any download.** Firefox, WebKit and the iPhone project
   for Playwright are a download Arwin has not agreed yet (`docs/open-questions.md`). Also ask before emptying a database
   that holds typed content.
-- Still open and touching Phase 4 (`docs/open-questions.md`): SMTP details, Turnstile keys and the recipients from the
-  client; the cookie notice and chat widget; the form wording we supplied; the staging subdomain; the trial and access to
-  the client's hosting; the other browsers for Playwright.
+- Still open (`docs/open-questions.md`): SMTP details, Turnstile keys and the recipients from the client, for staging;
+  statistics and the chat widget (the cookie notice asks about them); the wording we supplied; the staging subdomain; the
+  trial and access to the client's hosting; the other browsers for Playwright; Lighthouse CI; the launch scores.
 
 ## Do now
 
 1. Read the files above. Run `npm run services:up`, `npm run check` and `npm run test:e2e` to see that everything still
    passes.
-2. Ask me whether Phase 3 was approved at review, and whether the hosting trial has run on the client's account since
-   20 Dec 2026; if it has, read its reports before building and say what they change. Phase 4 needs a staging host to be
-   done: ask whether to build it on the developer computer first, as Phases 2 and 3 were.
-3. Tell me in a few lines how you will build Phase 4, and ask what blocks it (SMTP, Turnstile keys, recipients). Then start.
-4. Build Phase 4 in small commits. Run `npm run check` before saying a step is done, and `npm run test:e2e` when something
+2. Ask me whether Phase 4 was approved at review, and whether the hosting trial or staging has run since 21 Dec 2026; if it
+   has, read its reports before building and say what they change. Ask whether to build Phase 5 on the developer computer
+   first, as Phases 2 to 4 were.
+3. Tell me in a few lines how you will build Phase 5, and ask what blocks it. Then start.
+4. Build Phase 5 in small commits. Run `npm run check` before saying a step is done, and `npm run test:e2e` when something
    visible changed.
 5. Record decisions in `docs/decisions.md` under the date, keep `docs/open-questions.md` current, and update this file for
-   Phase 5.
+   Phase 6.
 6. Stop for my review at the end of the phase.

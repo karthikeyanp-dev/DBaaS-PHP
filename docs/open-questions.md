@@ -20,7 +20,8 @@ Phase 2. Arwin confirms or changes them.
   upload the files and add the cron jobs. A test cPanel account first, if access takes time (provisional evidence only).
   *Arwin, with the client · 21 Dec 2026. Phases 2 and 3 were built on the developer computer ahead of the trial (Arwin,
   20 Dec 2026); neither is done until the trial has passed and both have been tried there (4 Jan 2027).*
-- [ ] **From the host,** for the trial: PHP versions in MultiPHP; GD with WebP; the MySQL or MariaDB version, and written patch
+- [ ] **From the host,** for the trial: PHP versions in MultiPHP; GD with WebP, JPEG and PNG (the share picture and the tab
+  icon are made as JPEG and PNG); `mod_headers` or LiteSpeed's support for `Header set` in `.htaccess`; the MySQL or MariaDB version, and written patch
   cover if it is past its end of life (MySQL 8.0 since April 2026, MariaDB 10.6 from July 2026); how often cron may run;
   whether cron's PHP may use `proc_open` and has `mysqldump`; whether outside SMTP servers can be reached ("SMTP
   Restrictions"); Terminal; Git Version Control; disk and memory limits (the trial measures the real peak of a backup, about
@@ -58,6 +59,11 @@ Phase 2. Arwin confirms or changes them.
   `/page-cache/` itself); ask for a password reset and see the email arrive within seconds, with no queue worker; and see
   whether autosave feels quick on shared hosting. On the developer computer a publish takes
   about 0.2 seconds and a cached page about 5 milliseconds. *Developer, with the trial's access · 4 Jan 2027.*
+- [ ] **Phase 4 on the host:** all four forms on staging with the client's SMTP, Turnstile keys and recipients, from the
+  visitor to the inbox and the Enquiries list; the time to the inbox; a CV downloaded by an admin and refused to an editor;
+  Turnstile seen working in a browser; the security headers on a kept page and on `public/build/` files; the share JPEG,
+  the tab PNG, `robots.txt` and the sitemap; the public-site part of the BRD checklist (section 15). *Developer, with
+  staging · 18 Jan 2027.*
 - [ ] **Which PHP version the website will run on the host** (8.3 or 8.4). `composer.json` pins 8.3.0 until we know, and the
   Docker image follows it. *Developer, from the trial · 4 Jan 2027.*
 - [ ] **The host's exact database version,** if it is neither MySQL 8.4 nor MariaDB 10.11: the tests then also run on it
@@ -100,7 +106,9 @@ Phase 2. Arwin confirms or changes them.
   the privacy policy of a site that uses invisible Turnstile. Please approve a sentence. *Arwin, with the client · 15 Feb 2027,
   before the switch.*
 - [ ] **Lighthouse CI (`@lhci/cli`)** for the speed, accessibility and SEO scores. Not agreed on 21 Dec 2026, so Phase 4
-  has no Lighthouse check; it uses the Chromium already here (tens of MB of npm packages). Needed for the launch scores.
+  has no Lighthouse check: the browser tests check WCAG 2.1 AA with axe-core, and the weight, requests and layout shift of
+  the five pages on a phone; the time to the largest picture is not measured. It would use the Chromium already here (tens
+  of MB of npm packages). Needed for the launch scores.
   *Arwin · 9 Feb 2027, rehearsal on staging (Phase 7a).*
 - [ ] **Turnstile in the browser tests:** loading Cloudflare's script with its published test keys was not agreed on 21 Dec
   2026, so the browser tests run without keys and Turnstile is tested on the server only. It is first seen working in a

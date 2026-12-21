@@ -483,6 +483,103 @@ not done until the site has been tried on the host.
   server with a stand-in for Cloudflare's answer, and the browser tests run without keys, where the check is skipped
   outside production.
 
+### Forms
+
+- **A form is sent to the page that shows it** (`POST /` or `POST /<address>`). Which form it is comes from that page's
+  published form section, never from the request. The page stored with an enquiry is that page's live address, not the
+  `Referer` header (`docs/site-behaviour.md` said Referer: superseded).
+- **The rate limit is counted in the database cache,** the only store a cPanel host shares between requests ("in memory"
+  in `docs/site-behaviour.md`: superseded). Its key is a keyed hash of the address; the address itself is never stored.
+- **The visitor's address is the one the web server saw** (`REMOTE_ADDR`), unless `CLIENT_IP_HEADER` names a header such
+  as `cf-connecting-ip`; then the last entry of that header. Without an address, all such visitors share one limit, and
+  that is logged once a day.
+- **Without JavaScript the page is drawn again with its messages,** never redirected, because public pages have no
+  session to carry them.
+- **Emails are rows in `deliveries`,** saved with the enquiry in one transaction. The address an email goes to is fixed
+  when the enquiry is saved; its words are made when it is sent. One try right after the answer to the visitor, then cron
+  every minute (`Schedule::call` in cron's own process, because a host may not let PHP start a second one; a run lasts
+  at most 50 seconds and `withoutOverlapping(2)` lets the next start two minutes after one dies). An email whose words
+  are empty is marked "skipped", not failed.
+- **SMTP:** a 10 second timeout; with a user name set, the connection must be encrypted (`require_tls`).
+- **Turnstile's site key is written into the page,** so changing the keys needs the page cache emptied (any publish does
+  it). Without a secret key every form works except on the live site, where each is refused and the log says why.
+- **A role that closed while somebody was writing is kept** as the answer to "Role", by its name: the CV form is checked
+  against the roles open now plus the one that was chosen (`taking: true`).
+- **Commitments are not offered in the certificate request form** (such as an employer scheme): they have no document to
+  send.
+
+### Enquiries (first part)
+
+- **Admins only,** checked on the server in the list, the page and the download (`SubmissionPolicy`). The title of an
+  enquiry is "Enquiry from <name>" or "CV from <name>". Opening one changes nothing. Status, notes, filters, CSV and
+  deleting come in Phase 6.
+- **A file is downloaded through PHP** with `Content-Disposition: attachment`, `nosniff`, a content policy of
+  `default-src 'none'; sandbox` and `no-store`, and each download is written to the audit log with ids only.
+- **The dashboard shows "Emails not sent"** to admins: how many emails failed for good.
+- **The browser-test site's admin has a known authenticator secret** (`ResetBrowserTestSite::ADMIN_APP_SECRET`), so the
+  browser tests can sign in. It is set on the browser-test site only, never on the local or a real site.
+
+### Search
+
+- **Search reads `search_index` and ranks in PHP,** in ten steps: the phrase in a title, every word whole in a title,
+  words that start title words, parts of a title, a vacancy or certificate name, the title and description, then the
+  phrase, whole words, starts and parts in all the text. Then pages before services before policies, then by title
+  (`Collator` en_GB). 30 results at most, 2 letters at least, 100 characters at most.
+- **A vacancy or certificate counts for the page that shows it:** `GoLive` writes one row per open vacancy for each page
+  with a job board, and one per chosen certificate for each page with a certificate grid, with the page's address. A
+  vacancy row carries its closing date, so it is left out on the day after it closes without anybody publishing.
+- **Lines become sentences in the search text** (a full stop is added where a line has no end mark), so a phrase never runs
+  from one heading into the next line.
+- **The excerpt** under a result is its description when the words were found in the title; otherwise about 160
+  characters from the start of the sentence with the phrase (or the longest word), cut at a space, with "…" where it was
+  cut.
+- **`/search` has `noindex` and `no-store`,** in the page and in a header.
+- **The magnifying glass sits before the header button;** in the phone menu, search is the last line before the button.
+
+### Cookies
+
+- **The notice is in every page, hidden, the same for everyone,** so pages can stay in the page cache. A small script right
+  after it shows it before the first paint when the visitor has to choose, and takes "Accept all" and "Reject all" until
+  the site's script has started. Without JavaScript there is no notice, as nothing optional can load.
+- **The footer link "Cookie settings"** is a button that the site's script shows; it opens the same window.
+- **The notice is fixed over the bottom of the page,** so it moves nothing; its window is a `<dialog>` (Escape closes it).
+- **What comes later reads `consent()`** from `resources/js/cookies.ts` and listens for the `cookie-consent` event.
+- The CMS keeps the words under `site.cookies` with `choicesHeading` and `choicesBody` (the prepared file's
+  `cookieBanner`, `preferencesHeading` and `preferencesBody`, mapped on import).
+
+### SEO and headers
+
+- **`App\Cms\Seo` makes every head:** the title and description with their fallbacks, a canonical address made from
+  `APP_URL`, Open Graph (`og:title` is the whole title) and a Twitter card, the tab icon, and the company as schema.org
+  Organization data, escaped so nothing in the company details can end its `<script>`.
+- **Outside production every page has `noindex, nofollow`,** in the page and in `X-Robots-Tag`. In production only the
+  search page and the 404 have `noindex`, and they have no canonical address.
+- **The share JPEG is made from the widest WebP of 1280 px or less** and kept beside it in the public media folder, the first
+  time a visitor's page needs it (so once per publish, as pages are kept). See-through parts become white. **The tab icon
+  is a 48 px square PNG** made from the narrowest WebP of at least 48 px; a drawing is used as it is. Both go with the
+  file's version folder when it is deleted. The host's GD must make JPEG and PNG as well as WebP: added to the hosting
+  trial's checks.
+- **`robots.txt`:** in production it keeps search engines out of `/admin` and names the sitemap; anywhere else it keeps
+  them out of everything. **`sitemap.xml`** lists every live page, service and policy at its exact address, with the
+  day it was published.
+- **The security headers are added to every answer by one middleware,** which keeps a header an answer already has (a
+  download's stricter content policy). The page cache's own rules send the same headers, so a kept page gets them without
+  PHP; they are written again when `SITE_ENV` changes, at the next emptying, so the page cache must be emptied after
+  `SITE_ENV` is changed (any publish does it).
+- **Built files are kept by browsers for a year** (`immutable`) with `nosniff`: the Vite build writes
+  `public/build/.htaccess`, because Vite empties that folder on every build.
+
+### Checks
+
+- **Lighthouse is not run in Phase 4** (`@lhci/cli` is not added). Instead the browser tests check, on a phone, that the five
+  pages Lighthouse would score stay under 600 KB and 30 requests and that nothing moves while they load, and axe-core
+  checks WCAG 2.1 AA on every kind of page. The time to the largest picture is measured on the host.
+- **The first axe-core run found one fault, from Phase 3:** the key figures card (`sections/stats-card.blade.php`) put its
+  icon inside the `<dl>`'s items, where only `<dt>` and `<dd>` may be. Each figure is now a `<dl>` of its own beside its
+  icon; it looks the same. Every other page and both widths passed.
+- **axe-core checks the pages with the cookie notice answered,** and once more with the notice and its window open, so
+  that the notice cannot hide a fault of the page or bring one of its own.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins
@@ -785,3 +882,6 @@ and the old rule is under "Superseded".
 - The first plan (dbaasltd.co.in, WordPress, cheap VPS), the v2 mockups, the fonts Fira Sans and Roboto, the BRD's price and
   timeline section.
 - A token-protected `/install` page (first draft of the PHP plan). There is no install page at all.
+- **The page of an enquiry from the `Referer` header,** and **the form rate limit "in memory"** (`docs/site-behaviour.md`,
+  "Forms"). Here the page is the live address of the page the form was sent to, and the limit is counted in the database
+  cache (21 Dec 2026).
