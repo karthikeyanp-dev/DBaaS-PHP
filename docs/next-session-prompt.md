@@ -21,7 +21,7 @@ import are the ones that matter now).
 ## Where things stand
 
 - **Phases 0 and 1 are done** and committed on `main` (19 and 20 Dec 2026). Phase 1 was approved at review on 20 Dec 2026.
-  There is no remote: do not push.
+  The remote `origin` is on GitHub: push `main` after every commit.
 - **Phases 2, 3 and 4 are built and committed on `main`** (20 and 21 Dec 2026), **ahead of the hosting trial**, on the
   developer computer only (Arwin's choice, in `docs/decisions.md`). Phase 3 was approved at review on 21 Dec 2026.
   **None of them is done until it has been tried on the host** ("Still to do on the host" below). Phase 4 waits for my

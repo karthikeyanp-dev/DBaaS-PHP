@@ -131,7 +131,8 @@ npm run services:down
   something visible changed.
 - Ask before anything destructive (dropping or emptying a database, deleting files, force-pushing) and **before touching the
   client's hosting**, the hosting trial included.
-- Never commit `.env` or secrets. `.local/` and `deploy/trial/config.php` stay out of Git. There is no remote yet, so do not
-  push.
+- Never commit `.env` or secrets. `.local/` and `deploy/trial/config.php` stay out of Git. The remote is `origin`
+  (https://github.com/karthikeyanp-dev/DBaaS-PHP.git): push `main` after every commit so it stays up to date, and check the
+  commits for secrets first. Never force-push.
 - Record decisions at the bottom of their day in `docs/decisions.md`, with the date. Keep `docs/open-questions.md` current:
   move answered items to the decisions with the date.

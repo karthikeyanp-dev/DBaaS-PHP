@@ -580,6 +580,13 @@ not done until the site has been tried on the host.
 - **axe-core checks the pages with the cookie notice answered,** and once more with the notice and its window open, so
   that the notice cannot hide a fault of the page or bring one of its own.
 
+### Repository
+
+- **The code is pushed to GitHub and kept up to date** (21 Dec 2026): `origin` is
+  https://github.com/karthikeyanp-dev/DBaaS-PHP.git, and `main` is pushed after every commit, after a look at the commits
+  for secrets. This replaces "there is no remote, do not push". Which Git repository the client wants is still open
+  (`docs/open-questions.md`). Never force-push.
+
 ## Carried over (still valid)
 
 From the Next.js version and the Payload project before it. Where the PHP plan does something differently, the plan wins
